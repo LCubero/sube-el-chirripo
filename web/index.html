@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#132e29">
+    <title>Sube el Chirripó</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">Pura Vida Arcade · Costa Rica</p>
+        <h1>Sube el Chirripó</h1>
+        <p>Elige uno de tres senderos: uno tiene un derrumbe y te deja donde estás; uno seguro te sube un campamento. Si pasas ~1 h sin jugar, bajas del cerro. Al llegar a la cumbre, plantas una bandera.</p>
+      </header>
+      <section class="wallet" aria-label="Billetera">
+        <span id="account">Sin billetera conectada</span>
+        <button id="wallet" type="button">Conectar con Varial</button>
+        <button id="refresh" type="button" hidden>Actualizar</button>
+        <a id="install" href="https://varialwallet.com/" hidden>Instalar la extensión Varial</a>
+        <a id="friendbot" hidden>Obtener XLM de prueba con Friendbot</a>
+      </section>
+      <div class="layout">
+        <section class="panel" aria-labelledby="route-title">
+          <h2 id="route-title">La ruta a la cumbre</h2>
+          <div id="mountain"></div>
+        </section>
+        <section class="panel" aria-labelledby="play-title">
+          <h2 id="play-title">Elige tu sendero</h2>
+          <div class="trails">
+            <button type="button" data-trail="0" disabled>Sendero 1</button>
+            <button type="button" data-trail="1" disabled>Sendero 2</button>
+            <button type="button" data-trail="2" disabled>Sendero 3</button>
+          </div>
+          <p id="status" role="status" aria-live="polite">Conecta tu billetera para jugar.</p>
+          <dl>
+            <dt>Campamento</dt><dd id="camp">—</dd>
+            <dt>Tiempo restante</dt><dd id="time">—</dd>
+            <dt>Tus banderas</dt><dd id="flags">—</dd>
+            <dt>Cumbres en total</dt><dd id="summits">—</dd>
+          </dl>
+          <p class="note">Si no juegas antes, te bajas del cerro.</p>
+        </section>
+      </div>
+      <footer>Testnet · sin dinero real<br>Contrato: <a id="contract"></a></footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
