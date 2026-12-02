@@ -4,6 +4,7 @@
 //! |-----------------|------------|-------------------------------------------------------|
 //! | Climb(player)   | temporary  | Only matters during a session; nobody needs it later. |
 //! | Flags(player)   | persistent | The player's record; worth keeping while they play.   |
+//! | Best(player)    | persistent | The fewest turns the player took to reach the summit. |
 //! | TotalSummits    | instance   | Shared counter; lives as long as the contract.        |
 //!
 //! Two clocks: `Climb.expires_ledger` is the game rule ("you came down the
@@ -31,6 +32,7 @@ pub const LONG_TTL_EXTEND_TO: u32 = 30 * DAY_IN_LEDGERS;
 pub enum DataKey {
     Climb(Address),
     Flags(Address),
+    Best(Address),
     TotalSummits,
 }
 
@@ -42,12 +44,13 @@ pub fn live_climb(env: &Env, player: &Address) -> Climb {
         _ => Climb {
             camp: 0,
             expires_ledger: 0,
+            turns: 0,
         },
     }
 }
 
 /// Saves the climb with a new window and makes its TTL cover that window.
-pub fn save_climb(env: &Env, player: &Address, camp: u32) -> u32 {
+pub fn save_climb(env: &Env, player: &Address, camp: u32, turns: u32) -> u32 {
     let key = DataKey::Climb(player.clone());
     let expires_ledger = env.ledger().sequence() + CLIMB_WINDOW;
     env.storage().temporary().set(
@@ -55,6 +58,7 @@ pub fn save_climb(env: &Env, player: &Address, camp: u32) -> u32 {
         &Climb {
             camp,
             expires_ledger,
+            turns,
         },
     );
     env.storage()
@@ -81,20 +85,44 @@ pub fn add_flag(env: &Env, player: &Address) -> u32 {
     let key = DataKey::Flags(player.clone());
     let flags = flags(env, player) + 1;
     env.storage().persistent().set(&key, &flags);
-    env.storage()
-        .persistent()
-        .extend_ttl(&key, LONG_TTL_THRESHOLD, LONG_TTL_EXTEND_TO);
+    extend_record(env, &key);
     flags
 }
 
-/// Playing keeps the player's record alive: extend it if it exists.
-pub fn touch_flags(env: &Env, player: &Address) {
-    let key = DataKey::Flags(player.clone());
-    if env.storage().persistent().has(&key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, LONG_TTL_THRESHOLD, LONG_TTL_EXTEND_TO);
+pub fn best(env: &Env, player: &Address) -> u32 {
+    env.storage()
+        .persistent()
+        .get(&DataKey::Best(player.clone()))
+        .unwrap_or(0)
+}
+
+pub fn record_best(env: &Env, player: &Address, turns: u32) -> u32 {
+    let key = DataKey::Best(player.clone());
+    let persistent = env.storage().persistent();
+    let best = persistent
+        .get::<_, u32>(&key)
+        .map_or(turns, |previous| previous.min(turns));
+    persistent.set(&key, &best);
+    extend_record(env, &key);
+    best
+}
+
+/// Playing keeps both player records alive if present.
+pub fn touch_records(env: &Env, player: &Address) {
+    for key in [
+        DataKey::Flags(player.clone()),
+        DataKey::Best(player.clone()),
+    ] {
+        if env.storage().persistent().has(&key) {
+            extend_record(env, &key);
+        }
     }
+}
+
+fn extend_record(env: &Env, key: &DataKey) {
+    env.storage()
+        .persistent()
+        .extend_ttl(key, LONG_TTL_THRESHOLD, LONG_TTL_EXTEND_TO);
 }
 
 pub fn total_summits(env: &Env) -> u32 {

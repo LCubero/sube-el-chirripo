@@ -7,7 +7,8 @@ pub struct TurnPlayed {
     #[topic]
     pub player: Address,
     pub trail: u32,
-    pub landslide: u32,
+    pub roll: u32,
+    pub landslide: bool,
     pub camp: u32,
 }
 
@@ -18,4 +19,6 @@ pub struct Summit {
     #[topic]
     pub player: Address,
     pub flags: u32,
+    pub turns: u32,
+    pub best: u32,
 }

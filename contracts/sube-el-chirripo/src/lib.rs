@@ -1,7 +1,6 @@
 #![no_std]
 //! Sube el Chirripó: climb from San Gerardo (camp 0) to the summit (camp 6).
-//! Each turn the player picks one of three trails; one of them has a landslide.
-//! A safe trail climbs one camp, the landslide keeps you where you are.
+//! Each turn the player picks one of three trails with different gains and risks.
 
 mod errors;
 mod events;
@@ -22,6 +21,9 @@ pub const TRAILS: u32 = 3;
 /// Camp 6 is the summit (3821 m).
 pub const SUMMIT_CAMP: u32 = 6;
 
+// Indexed by trail: (camp gain, landslide threshold, camp loss on landslide).
+const TRAIL_RULES: [(u32, u32, u32); TRAILS as usize] = [(1, 1, 0), (2, 2, 0), (3, 3, 1)];
+
 #[contract]
 pub struct SubeElChirripo;
 
@@ -30,60 +32,67 @@ impl SubeElChirripo {
     /// Plays one turn on `trail` (0, 1 or 2).
     pub fn play(env: Env, player: Address, trail: u32) -> Result<Turn, Error> {
         player.require_auth();
-        if trail >= TRAILS {
-            return Err(Error::InvalidTrail);
-        }
+        let &(gain, threshold, penalty) =
+            TRAIL_RULES.get(trail as usize).ok_or(Error::InvalidTrail)?;
 
         storage::touch_instance(&env);
-        storage::touch_flags(&env, &player);
+        storage::touch_records(&env, &player);
 
-        // An expired climb reads as camp 0: you came down the mountain.
-        let mut camp = storage::live_climb(&env, &player).camp;
+        let climb = storage::live_climb(&env, &player);
+        let camp_before = climb.camp;
+        let turns = climb.turns + 1;
 
         // Fine for a game with no stakes; never for secrets or money.
-        let landslide = env.prng().gen_range::<u64>(0..=u64::from(TRAILS - 1)) as u32;
-        let advanced = trail != landslide;
-        if advanced {
-            camp += 1;
-        }
+        let roll = env.prng().gen_range::<u64>(1..=6) as u32;
+        let landslide = roll <= threshold;
+        let camp = if landslide {
+            camp_before.saturating_sub(penalty)
+        } else {
+            (camp_before + gain).min(SUMMIT_CAMP)
+        };
 
         TurnPlayed {
             player: player.clone(),
             trail,
+            roll,
             landslide,
             camp,
         }
         .publish(&env);
 
-        if camp >= SUMMIT_CAMP {
+        let summit = camp == SUMMIT_CAMP;
+        let (expires_ledger, flags, best) = if summit {
             storage::clear_climb(&env, &player);
             storage::add_summit(&env);
             let flags = storage::add_flag(&env, &player);
+            let best = storage::record_best(&env, &player, turns);
             Summit {
-                player: player.clone(),
+                player,
                 flags,
+                turns,
+                best,
             }
             .publish(&env);
-            return Ok(Turn {
-                trail,
-                landslide,
-                advanced,
-                camp: SUMMIT_CAMP,
-                expires_ledger: 0,
-                summit: true,
-                flags,
-            });
-        }
+            (0, flags, best)
+        } else {
+            (
+                storage::save_climb(&env, &player, camp, turns),
+                storage::flags(&env, &player),
+                storage::best(&env, &player),
+            )
+        };
 
-        let expires_ledger = storage::save_climb(&env, &player, camp);
         Ok(Turn {
             trail,
+            roll,
             landslide,
-            advanced,
+            camp_before,
             camp,
             expires_ledger,
-            summit: false,
-            flags: storage::flags(&env, &player),
+            turns,
+            summit,
+            flags,
+            best,
         })
     }
 
@@ -95,6 +104,11 @@ impl SubeElChirripo {
     /// Flags the player has planted on the summit.
     pub fn flags(env: Env, player: Address) -> u32 {
         storage::flags(&env, &player)
+    }
+
+    /// Fewest turns the player took to reach the summit (0 if none).
+    pub fn best(env: Env, player: Address) -> u32 {
+        storage::best(&env, &player)
     }
 
     /// Summits reached by all players.
