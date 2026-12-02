@@ -113,12 +113,24 @@ fn climb_expires_after_the_window() {
     let turn = play_until_advanced(&client, &player);
     assert_eq!(turn.expires_ledger, env.ledger().sequence() + CLIMB_WINDOW);
 
+    // Anyone can extend a TTL, so keep the entry alive past the deadline:
+    // the game rule must still end the climb on its own.
+    let key = DataKey::Climb(player.clone());
+    env.as_contract(&client.address, || {
+        env.storage()
+            .temporary()
+            .extend_ttl(&key, 3 * CLIMB_WINDOW, 3 * CLIMB_WINDOW)
+    });
+
     // Last valid ledger: the climb is still there.
     env.ledger().set_sequence_number(turn.expires_ledger);
     assert_eq!(client.climb(&player).camp, turn.camp);
 
-    // One ledger later the game rule says you came down the mountain.
+    // One ledger later the entry is still stored, but the game rule says
+    // you came down the mountain.
     env.ledger().set_sequence_number(turn.expires_ledger + 1);
+    let stored = env.as_contract(&client.address, || env.storage().temporary().has(&key));
+    assert!(stored);
     assert_eq!(client.climb(&player).camp, 0);
     let next = client.play(&player, &0);
     assert_eq!(next.camp, u32::from(next.advanced));
