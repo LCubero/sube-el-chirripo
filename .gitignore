@@ -1,0 +1,8 @@
+# Rust / Soroban build output
+target/
+test_snapshots/
+.stellar/
+
+# Web
+node_modules/
+dist/
