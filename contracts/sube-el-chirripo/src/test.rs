@@ -268,3 +268,21 @@ fn playing_renews_flags_and_best_ttl() {
     assert_eq!(client.flags(&player), 1);
     assert_eq!(client.best(&player), summit.turns);
 }
+
+#[test]
+fn each_player_keeps_their_own_record() {
+    let (env, client, alice) = setup();
+    let bob = Address::generate(&env);
+
+    let alice_summit = play_until_summit(&client, &alice, 1);
+    assert_eq!(client.best(&alice), alice_summit.turns);
+    assert_eq!(client.best(&bob), 0);
+    assert_eq!(client.flags(&bob), 0);
+
+    let bob_summit = play_until_summit(&client, &bob, 0);
+    assert_eq!(client.best(&bob), bob_summit.turns);
+    assert_eq!(client.best(&alice), alice_summit.turns);
+    assert_eq!(client.flags(&alice), 1);
+    assert_eq!(client.flags(&bob), 1);
+    assert_eq!(client.total_summits(), 2);
+}
