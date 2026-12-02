@@ -24,7 +24,9 @@ export async function getStats(player: string) {
 }
 
 export async function play(player: string, trail: number) {
-  const client = new Client({ ...options, publicKey: player });
+  // restore: true lets the SDK restore archived entries (e.g. flags after ~30
+  // idle days) before the turn, if the simulation asks for it.
+  const client = new Client({ ...options, publicKey: player, restore: true });
   const transaction = await client.play({ player, trail });
   const sent = await transaction.signAndSend({
     signTransaction: (xdr) => signForPlayer(xdr, player),
