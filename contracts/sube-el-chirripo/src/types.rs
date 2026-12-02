@@ -1,0 +1,31 @@
+use soroban_sdk::contracttype;
+
+/// A player's climb in progress.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Climb {
+    /// Current camp: 0 (San Gerardo) to 5 (Valle de los Conejos). 6 is the summit.
+    pub camp: u32,
+    /// Last ledger where this climb is still valid (the game rule, not the TTL).
+    pub expires_ledger: u32,
+}
+
+/// Result of one turn, returned by `play`.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Turn {
+    /// Trail the player picked (0, 1 or 2).
+    pub trail: u32,
+    /// Trail with the landslide, picked by the contract.
+    pub landslide: u32,
+    /// True when the player avoided the landslide and climbed one camp.
+    pub advanced: bool,
+    /// Camp after this turn (6 on a summit).
+    pub camp: u32,
+    /// Last ledger where the climb stays valid (0 on a summit).
+    pub expires_ledger: u32,
+    /// True when this turn reached the summit.
+    pub summit: bool,
+    /// Flags the player has planted on the summit.
+    pub flags: u32,
+}
