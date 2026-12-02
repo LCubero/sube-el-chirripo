@@ -6,3 +6,6 @@ test_snapshots/
 # Web
 node_modules/
 dist/
+
+# Playwright CLI artifacts
+.playwright-cli/
