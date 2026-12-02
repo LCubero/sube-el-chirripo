@@ -1,9 +1,9 @@
 # Sube el Chirripó
 
-Minijuego en Stellar para el Pura Vida Arcade (Pura Vida Bootcamp, campamento 03). Subes el Chirripó de campamento en campamento, eligiendo senderos y esquivando derrumbes, hasta plantar tu bandera en la cumbre.
+Minijuego en Stellar para el Pura Vida Arcade (Pura Vida Bootcamp, campamento 03). Subes el Chirripó de campamento en campamento: en cada turno decides cuánto arriesgar, esquivas derrumbes y tratas de plantar tu bandera en la cumbre en la menor cantidad de turnos.
 
 - **Jugar:** https://lcubero.github.io/sube-el-chirripo/
-- **Contrato en Testnet:** [`CADKET6MPYLS3QG3TJVF2VGHJTHVISAS2EVHQYIJYKKI3IG63JP7BRSK`](https://stellar.expert/explorer/testnet/contract/CADKET6MPYLS3QG3TJVF2VGHJTHVISAS2EVHQYIJYKKI3IG63JP7BRSK)
+- **Contrato en Testnet:** [`CDSLBCHG5G4L2PHCALE5IK6POHJCHBCP4DF6XNKUUTLNCB6LTLKIIT2T`](https://stellar.expert/explorer/testnet/contract/CDSLBCHG5G4L2PHCALE5IK6POHJCHBCP4DF6XNKUUTLNCB6LTLKIIT2T)
 
 Todo pasa en Testnet: no hay dinero real.
 
@@ -11,29 +11,36 @@ Todo pasa en Testnet: no hay dinero real.
 
 1. Instala la wallet [Varial](https://varialwallet.com/), cámbiala a **Testnet** y pide XLM de prueba (Friendbot). El XLM solo paga la comisión de la red.
 2. Abre el juego y pulsa **Conectar con Varial**.
-3. Elige **Sendero 1, 2 o 3** y firma el turno.
-   - Uno de los tres senderos tiene un **derrumbe**. El contrato decide cuál.
-   - Si eliges un sendero seguro, **subes un campamento**. Si te toca el derrumbe, **te quedas donde estás**.
+3. Elige un sendero y firma el turno. El contrato tira un dado de 6 caras:
+
+   | Sendero | Sube | Derrumbe si el dado sale | Probabilidad | Si hay derrumbe |
+   | --- | --- | --- | --- | --- |
+   | **Seguro** | 1 campamento | 1 | 1 de 6 | Te quedas |
+   | **Normal** | 2 campamentos | 1 o 2 | 1 de 3 | Te quedas |
+   | **Atajo por la cresta** | 3 campamentos | 1, 2 o 3 | 1 de 2 | **Bajas 1** |
+
+   Lejos de la cumbre conviene arriesgar; cerca, ir seguro.
 4. La ruta es la del bootcamp: San Gerardo (1350 m) → Llano Bonito → Monte Sin Fe → Cuesta de los Arrepentidos → Base Crestones → Valle de los Conejos → **Cumbre del Chirripó (3821 m)**.
-5. Al llegar a la cumbre plantas una **bandera** y empiezas una nueva subida.
+5. Al llegar a la cumbre plantas una **bandera** y empiezas una nueva subida. Tu **récord** es la subida con menos turnos: ¿puedes llegar en 2?
 6. Ojo con el reloj: si pasa **~1 hora sin jugar, te bajas del cerro** y vuelves a San Gerardo.
 
-Cada turno acierta con probabilidad 2/3, así que una subida toma unos 9 turnos.
+La página tiene una sección «Cómo se juega» con estas reglas, modo oscuro y claro, y español e inglés.
 
 ## Las reglas viven en el contrato
 
 | Función | Qué hace |
 | --- | --- |
-| `play(player, trail)` | Pide la firma del jugador (`require_auth`). El sendero debe ser 0, 1 o 2 (si no, error `InvalidTrail` = 1). El contrato elige el derrumbe, mueve al jugador, guarda la subida y emite eventos. Devuelve el resultado del turno. |
-| `climb(player)` | Campamento actual y hasta qué ledger sigue vigente la subida. |
+| `play(player, trail)` | Pide la firma del jugador (`require_auth`). El sendero debe ser 0, 1 o 2 (si no, error `InvalidTrail` = 1). El contrato tira el dado, aplica la tabla del sendero, cuenta el turno, guarda la subida y emite eventos. Devuelve el resultado: dado, derrumbe, campamento antes y después, turnos, banderas y récord. |
+| `climb(player)` | Campamento actual, turnos de esta subida y hasta qué ledger sigue vigente. |
 | `flags(player)` | Banderas del jugador. |
+| `best(player)` | Récord: la subida con menos turnos (0 si aún no hay cumbre). |
 | `total_summits()` | Cumbres de todos los jugadores. |
 
-Eventos: `turn_played` (jugador, sendero, derrumbe, campamento) y `summit` (jugador, banderas).
+Eventos: `turn_played` (jugador, sendero, dado, derrumbe, campamento) y `summit` (jugador, banderas, turnos, récord).
 
 El contrato no tiene administrador ni inicialización: no hay llaves especiales que proteger.
 
-**Azar:** el derrumbe sale de `env.prng()`. Ese generador sirve para un juego sin dinero, pero no para apuestas: su semilla es pública y los validadores podrían influirla. Por eso aquí no se apuesta nada. La página muestra el resultado de la **transacción enviada**, no el de la simulación, porque la simulación usa otra semilla.
+**Azar:** el dado sale de `env.prng()`. Ese generador sirve para un juego sin dinero, pero no para apuestas: su semilla es pública y los validadores podrían influirla. Por eso aquí no se apuesta nada. La página muestra el resultado de la **transacción enviada**, no el de la simulación, porque la simulación usa otra semilla.
 
 ## Cómo usé el TTL y por qué
 
@@ -41,8 +48,8 @@ En Stellar cada dato guardado paga renta y tiene un TTL (cuántos ledgers sigue 
 
 | Dato | Almacenamiento | TTL | Por qué |
 | --- | --- | --- | --- |
-| Subida en curso (`Climb`: campamento y ledger de vencimiento) | `temporary` | 720 ledgers (~1 h), renovado en cada turno | Solo importa mientras juegas. Si lo abandonas, la red lo **borra sola**: no hay que pagar renta por subidas abandonadas. Es el almacenamiento más barato. |
-| Banderas del jugador (`Flags`) | `persistent` | Se extiende a ~30 días cuando le quedan menos de ~29 | Es tu récord: vale la pena conservarlo. Se renueva **mientras sigas jugando**, a lo sumo una vez al día, para no pagar extensiones de más. Si dejas de jugar, se archiva (no se pierde) y se restaura en tu siguiente turno; si la red lo pide, la página firma primero esa restauración. |
+| Subida en curso (`Climb`: campamento, turnos y ledger de vencimiento) | `temporary` | 720 ledgers (~1 h), renovado en cada turno | Solo importa mientras juegas. Si lo abandonas, la red lo **borra sola**: no hay que pagar renta por subidas abandonadas. Es el almacenamiento más barato. |
+| Banderas (`Flags`) y récord (`Best`) del jugador | `persistent` | Se extiende a ~30 días cuando le quedan menos de ~29 | Es tu récord: vale la pena conservarlo. Se renueva **mientras sigas jugando**, a lo sumo una vez al día, para no pagar extensiones de más. Si dejas de jugar, se archiva (no se pierde) y se restaura en tu siguiente turno; si la red lo pide, la página firma primero esa restauración. |
 | Cumbres totales (`TotalSummits`) | `instance` | Igual que las banderas, en cada turno | Es un dato compartido de todo el juego. Al extender la instancia también se mantiene vivo el código del contrato. |
 
 ### Dos relojes
@@ -83,7 +90,7 @@ Requisitos: Rust con el target `wasm32v1-none`, el [Stellar CLI](https://develop
 
 ```bash
 # Contrato
-cargo test                  # 7 pruebas: reglas, auth, vencimiento, TTL y cumbre
+cargo test                  # 9 pruebas: tabla de senderos, auth, vencimiento, TTL, cumbre y récord
 stellar contract build      # target/wasm32v1-none/release/sube_el_chirripo.wasm
 
 # Desplegar tu propia copia en Testnet (opcional)
