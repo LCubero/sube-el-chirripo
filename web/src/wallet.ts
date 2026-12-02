@@ -1,44 +1,48 @@
 import varial from '@stellar/varial-sdk';
 import { networkPassphrase } from './config.ts';
 
-export class WalletError extends Error {}
+import type { Message } from './i18n.ts';
+
+export class WalletError extends Error {
+  constructor(readonly key: Message) { super(key); }
+}
 export class WrongNetworkError extends WalletError {}
 
-function check(result: { error?: unknown }, message: string) {
+function check(result: { error?: unknown }, message: Message) {
   if (result.error) throw new WalletError(message);
 }
 
 export async function connectWallet() {
   const connection = await varial.isConnected();
   if (!connection.isConnected) return null;
-  check(connection, 'No pudimos detectar Varial.');
+  check(connection, 'detectError');
   const access = await varial.requestAccess();
-  check(access, 'No se concedió acceso a la billetera.');
-  if (!access.address) throw new Error('Varial no devolvió una dirección.');
+  check(access, 'accessError');
+  if (!access.address) throw new WalletError('addressError');
   return access.address;
 }
 
 export async function disconnectWallet() {
-  check(await varial.disconnect(), 'No pudimos desconectar Varial.');
+  check(await varial.disconnect(), 'disconnectError');
 }
 
 export async function onTestnet() {
   const network = await varial.getNetwork();
-  check(network, 'No pudimos consultar la red de Varial.');
+  check(network, 'networkError');
   return network.networkPassphrase === networkPassphrase;
 }
 
 export async function signForPlayer(xdr: string, address: string) {
-  if (!await onTestnet()) throw new WrongNetworkError('Cambia a Testnet en Varial para jugar.');
+  if (!await onTestnet()) throw new WrongNetworkError('wrongNetwork');
   const account = await varial.getAddress();
-  check(account, 'No pudimos consultar la cuenta activa en Varial.');
+  check(account, 'accountError');
   if (account.address !== address) {
-    throw new WalletError('Cambiaste de cuenta en Varial. Desconecta y vuelve a conectar.');
+    throw new WalletError('changedAccount');
   }
   const signed = await varial.signTransaction(xdr, { address, networkPassphrase });
-  check(signed, 'No se firmó la transacción en Varial.');
+  check(signed, 'signError');
   if (!signed.signedTxXdr || signed.signerAddress !== address) {
-    throw new WalletError('Varial no devolvió una firma de la cuenta conectada.');
+    throw new WalletError('signerError');
   }
   return signed;
 }

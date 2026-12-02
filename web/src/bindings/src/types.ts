@@ -5,13 +5,14 @@ import {Address} from '@stellar/stellar-sdk';
  */
 export interface Turn {
   /**
-   * True when the player avoided the landslide and climbed one camp.
+   * Fewest turns to reach the summit (0 if none).
    */
-  advanced: boolean;
+  best: number;
   /**
    * Camp after this turn (6 on a summit).
    */
   camp: number;
+  camp_before: number;
   /**
    * Last ledger where the climb stays valid (0 on a summit).
    */
@@ -20,10 +21,11 @@ export interface Turn {
    * Flags the player has planted on the summit.
    */
   flags: number;
+  landslide: boolean;
   /**
-   * Trail with the landslide, picked by the contract.
+   * One six-sided die roll (1 through 6).
    */
-  landslide: number;
+  roll: number;
   /**
    * True when this turn reached the summit.
    */
@@ -32,6 +34,10 @@ export interface Turn {
    * Trail the player picked (0, 1 or 2).
    */
   trail: number;
+  /**
+   * Turns played on this climb, including this turn.
+   */
+  turns: number;
 }
 
 /**
@@ -46,6 +52,10 @@ export interface Climb {
    * Last ledger where this climb is still valid (the game rule, not the TTL).
    */
   expires_ledger: number;
+  /**
+   * Turns played on this climb, including landslides.
+   */
+  turns: number;
 }
 
 /**
@@ -66,6 +76,8 @@ export interface SummitEvent {
   data: {
     player: string;
     flags?: number;
+    turns?: number;
+    best?: number;
   };
 }
 
@@ -77,7 +89,8 @@ export interface TurnPlayedEvent {
   data: {
     player: string;
     trail?: number;
-    landslide?: number;
+    roll?: number;
+    landslide?: boolean;
     camp?: number;
   };
 }

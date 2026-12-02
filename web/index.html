@@ -1,49 +1,46 @@
 <!doctype html>
 <html lang="es">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#132e29">
-    <title>Sube el Chirripó</title>
-  </head>
-  <body>
-    <main>
-      <header>
-        <p class="eyebrow">Pura Vida Arcade · Costa Rica</p>
-        <h1>Sube el Chirripó</h1>
-        <p>Elige uno de tres senderos: uno tiene un derrumbe y te deja donde estás; uno seguro te sube un campamento. Si pasas ~1 h sin jugar, bajas del cerro. Al llegar a la cumbre, plantas una bandera.</p>
-      </header>
-      <section class="wallet" aria-label="Billetera">
-        <span id="account">Sin billetera conectada</span>
-        <button id="wallet" type="button">Conectar con Varial</button>
-        <button id="refresh" type="button" hidden>Actualizar</button>
-        <a id="install" href="https://varialwallet.com/" hidden>Instalar la extensión Varial</a>
-        <a id="friendbot" hidden>Obtener XLM de prueba con Friendbot</a>
-      </section>
-      <div class="layout">
-        <section class="panel" aria-labelledby="route-title">
-          <h2 id="route-title">La ruta a la cumbre</h2>
-          <div id="mountain"></div>
-        </section>
-        <section class="panel" aria-labelledby="play-title">
-          <h2 id="play-title">Elige tu sendero</h2>
-          <div class="trails">
-            <button type="button" data-trail="0" disabled>Sendero 1</button>
-            <button type="button" data-trail="1" disabled>Sendero 2</button>
-            <button type="button" data-trail="2" disabled>Sendero 3</button>
-          </div>
-          <p id="status" role="status" aria-live="polite">Conecta tu billetera para jugar.</p>
-          <dl>
-            <dt>Campamento</dt><dd id="camp">—</dd>
-            <dt>Tiempo restante</dt><dd id="time">—</dd>
-            <dt>Tus banderas</dt><dd id="flags">—</dd>
-            <dt>Cumbres en total</dt><dd id="summits">—</dd>
-          </dl>
-          <p class="note">Si no juegas antes, te bajas del cerro.</p>
-        </section>
-      </div>
-      <footer>Testnet · sin dinero real<br>Contrato: <a id="contract"></a></footer>
-    </main>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-mountain" viewBox="0 0 24 24"><path d="m2 20 7-13 4 6 3-9 6 16H2Zm5-9 2 3 2-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 1c5-5 9 4 14-1v10c-5 5-9-4-14 1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m8 12 3 3 5-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9v5m0 3h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5m0-9h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-forest" viewBox="0 0 72 60"><path d="M3 53 15 30l11 9L42 12l27 41Z" fill="currentColor" opacity=".16"/><path d="m8 52 12-19 8 7 14-28 20 40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M34 54c-14-8 17-12 5-19s-5-10 3-16" fill="none" stroke="#f4c68a" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 4"/><path d="M10 51V34m-6 11 6-11 6 11m46 6V32m-6 12 6-12 6 12" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+</defs></svg>
+<header class="wrap top">
+<div class="brand"><svg class="brandmark" aria-hidden="true" viewBox="0 0 32 32"><circle cx="23" cy="8" r="4" fill="#ffcf91"/><path d="M2 26 11 10l6 9 5-8 8 15Z" fill="#a9e2bd"/><path d="m2 26 9-16 4 6-4-2-3 5m9 0 5-8 8 15" fill="none" stroke="#e5f3e8" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 26h16" stroke="#183d35" stroke-width="2" stroke-linecap="round"/></svg><div class="brand-text"><p class="eyebrow" data-msg="eyebrow"></p><h1 data-msg="title"></h1></div></div>
+<div class="top-actions"><span class="network" data-msg="network"></span><div class="wallet" id="wallet"><button class="connect" id="connect"></button><span class="address" id="address" hidden></span><button id="refresh" hidden data-msg="refresh"></button></div><button id="theme" type="button"></button><button id="language" type="button"></button></div>
+</header>
+<main class="wrap">
+<div class="intro"><div><h2 data-msg="intro"></h2><p data-msg="subtitle"></p></div><span class="elevation" data-msg="range"></span></div>
+<section class="stats" data-label="stats">
+<div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-mountain"/></svg><div class="stat-content"><span class="stat-label" data-msg="camp"></span><strong class="stat-value camp" id="camp"></strong><span class="stat-detail" id="altitude"></span></div></div>
+<div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-clock"/></svg><div class="stat-content"><span class="stat-label" data-msg="time"></span><strong class="stat-value" id="time"></strong></div></div>
+<div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-flag"/></svg><div class="stat-content"><span class="stat-label" data-msg="flags"></span><strong class="stat-value" id="flags"></strong></div></div>
+<div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-mountain"/></svg><div class="stat-content"><span class="stat-label" data-msg="total"></span><strong class="stat-value" id="total"></strong></div></div>
+<div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-clock"/></svg><div class="stat-content"><span class="stat-label" data-msg="turns"></span><strong class="stat-value" id="turns"></strong></div></div>
+<div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-clock"/></svg><div class="stat-content"><span class="stat-label" data-msg="best"></span><strong class="stat-value" id="best"></strong></div></div>
+</section>
+<section class="game" data-label="game">
+<div class="scene" id="scene"><svg id="landscape" role="img" aria-labelledby="map-title map-desc" xmlns="http://www.w3.org/2000/svg"><title id="map-title" data-msg="mapTitle"></title><desc id="map-desc"></desc><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#344c58"/><stop offset=".58" stop-color="#8a7770"/><stop offset="1" stop-color="#e0aa78"/></linearGradient><linearGradient id="ridge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#355b53"/><stop offset="1" stop-color="#153732"/></linearGradient><linearGradient id="front" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#254b40"/><stop offset="1" stop-color="#132e2b"/></linearGradient><radialGradient id="sun"><stop stop-color="#ffe3b0" stop-opacity=".7"/><stop offset="1" stop-color="#ffe3b0" stop-opacity="0"/></radialGradient></defs><g id="scenery" aria-hidden="true"></g><g id="route" aria-hidden="true"></g></svg>
+<div class="banner" id="banner" data-tone="info" role="status" aria-live="polite" aria-atomic="true"><svg class="banner-symbol" aria-hidden="true"><use id="banner-icon" href="#i-info"/></svg><div><strong id="banner-title"></strong><span id="banner-detail"></span><a id="install" href="https://varialwallet.com/" data-msg="install" hidden></a><a id="friendbot" data-msg="friendbot" hidden></a></div></div></div>
+<div class="trail-area"><div class="trail-head"><h2 data-msg="choose"></h2><p data-msg="chooseDetail"></p></div><div class="trails" role="group" data-label="choose">
+<button class="trail" data-trail="0" disabled><svg class="trail-art" aria-hidden="true"><use href="#i-forest"/></svg><span><span class="trail-name"></span><span class="trail-caption"></span></span><svg class="trail-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+<button class="trail" data-trail="1" disabled><svg class="trail-art" aria-hidden="true"><use href="#i-forest"/></svg><span><span class="trail-name"></span><span class="trail-caption"></span></span><svg class="trail-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+<button class="trail" data-trail="2" disabled><svg class="trail-art" aria-hidden="true"><use href="#i-forest"/></svg><span><span class="trail-name"></span><span class="trail-caption"></span></span><svg class="trail-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+</div><div class="legend" data-label="legend"><span><i class="dot now"></i><span data-msg="position"></span></span><span><i class="dot done"></i><span data-msg="done"></span></span><span><i class="dot"></i><span data-msg="ahead"></span></span></div></div>
+</section>
+<details class="rules" open><summary data-msg="rules"></summary><p data-msg="goal"></p><table><thead><tr><th scope="col" data-msg="trail"></th><th scope="col" data-msg="gain"></th><th scope="col" data-msg="risk"></th><th scope="col" data-msg="effect"></th></tr></thead><tbody id="rule-rows"></tbody></table><p data-msg="expiry"></p><p data-msg="recordRule"></p><p class="note" data-msg="random"></p></details>
+</main>
+<footer class="wrap footer"><span class="note" data-msg="footer"></span><span><span data-msg="contract"></span> <a class="contract" id="contract"></a></span></footer>
+<script type="module" src="/src/main.ts"></script>
+</body>
 </html>

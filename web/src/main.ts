@@ -1,143 +1,248 @@
 import { SentTransaction } from '@stellar/stellar-sdk/contract';
 import './style.css';
-import { camps, contractId } from './config.ts';
-import { describeTurn, getStats, play } from './game.ts';
-import { mountain } from './mountain.ts';
+import type { Turn } from './bindings/src/index.js';
+import { contractId } from './config.ts';
+import { getStats, getTotalSummits, play } from './game.ts';
+import { camps, locale, preference, remember, t, toggleLocale, trails } from './i18n.ts';
+import type { Message } from './i18n.ts';
+import { renderMountain } from './mountain.ts';
 import { connectWallet, disconnectWallet, onTestnet, WalletError, WrongNetworkError } from './wallet.ts';
 
-function element<T extends HTMLElement = HTMLElement>(id: string) {
-  return document.getElementById(id) as T;
-}
-
-const wallet = element<HTMLButtonElement>('wallet');
-const refresh = element<HTMLButtonElement>('refresh');
-const install = element<HTMLAnchorElement>('install');
-const friendbot = element<HTMLAnchorElement>('friendbot');
-const status = element('status');
-const trails = document.querySelectorAll<HTMLButtonElement>('[data-trail]');
-const contract = element<HTMLAnchorElement>('contract');
+const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const connect = el<HTMLButtonElement>('connect');
+const refresh = el<HTMLButtonElement>('refresh');
+const install = el<HTMLAnchorElement>('install');
+const friendbot = el<HTMLAnchorElement>('friendbot');
+const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-trail]')];
+const contract = el<HTMLAnchorElement>('contract');
 contract.href = 'https://stellar.expert/explorer/testnet/contract/' + contractId;
-contract.textContent = contractId;
+contract.textContent = contractId.slice(0, 4) + '…' + contractId.slice(-4);
+contract.title = contractId;
 
+let theme = preference('chirripo-theme', 'dark', 'light');
 let player: string | null = null;
 let testnet = false;
 let pending = false;
-// Last stats read from the network; kept on screen if a later read fails.
+let revision = 0;
 let lastStats: Awaited<ReturnType<typeof getStats>> | undefined;
-const AUTO_REFRESH_MS = 30_000;
-const switchNetwork = 'Cambia a Testnet en Varial para jugar.';
+let total: number | undefined;
+let summitPreview: ReturnType<typeof setTimeout> | undefined;
+let outcome: Turn | undefined;
+let message: Message = 'disconnected';
+let notices: Message[] = [];
 
-function syncControls() {
-  wallet.disabled = pending;
-  wallet.textContent = player ? 'Desconectar' : 'Conectar con Varial';
-  element('account').textContent = player
-    ? player.slice(0, 6) + '…' + player.slice(-4)
-    : 'Sin billetera conectada';
-  refresh.hidden = !player;
-  refresh.disabled = pending;
-  for (const button of trails) button.disabled = pending || !player || !testnet;
+function updateCopy() {
+  document.documentElement.lang = locale;
+  document.documentElement.dataset.theme = theme;
+  document.title = t('title');
+  for (const node of document.querySelectorAll<HTMLElement>('[data-msg]')) node.textContent = t(node.dataset.msg as Message);
+  for (const node of document.querySelectorAll<HTMLElement>('[data-label]')) node.setAttribute('aria-label', t(node.dataset.label as Message));
+  el('theme').textContent = t(theme === 'dark' ? 'light' : 'dark');
+  el('language').textContent = t('language');
+  el('language').lang = locale === 'es' ? 'en' : 'es';
+  el('rule-rows').replaceChildren(...trails.map((trail, index) => {
+    const odds = t('odds', trail.denominator);
+    buttons[index].querySelector('.trail-name')!.textContent = t(trail.name);
+    buttons[index].querySelector('.trail-caption')!.textContent = t(trail.descends ? 'captionDown' : 'caption', trail.gain, odds);
+    const row = document.createElement('tr');
+    const name = document.createElement('th');
+    name.scope = 'row';
+    name.textContent = t(trail.name);
+    row.append(name);
+    for (const value of [trail.gain, odds, t(trail.descends ? 'downRule' : 'stay')]) row.insertCell().textContent = value;
+    return row;
+  }));
 }
 
-function showStats(stats?: Awaited<ReturnType<typeof getStats>>) {
-  element('mountain').innerHTML = mountain(stats?.camp ?? null);
-  element('camp').textContent = stats ? camps[stats.camp].name : '—';
-  element('time').textContent = stats?.minutes == null ? '—' : '≈ ' + stats.minutes + ' min';
-  element('flags').textContent = stats ? String(stats.flags) : '—';
-  element('summits').textContent = stats ? String(stats.summits) : '—';
+function describeTurn(turn: Turn) {
+  if (turn.summit) return t('summit', turn.turns, turn.flags, turn.best);
+  const name = camps[turn.camp].name;
+  const gain = turn.camp - turn.camp_before;
+  const event = turn.landslide
+    ? (gain < 0 ? t('slideDown', name) : t('slideStay', t(trails[turn.trail].name), name))
+    : (gain === 1 ? t('climbOne', name) : t('climbMany', gain, name));
+  return t('roll', turn.roll, event);
+}
+
+function renderBanner() {
+  const tone = outcome ? (outcome.summit ? 'summit' : outcome.landslide ? 'danger' : 'safe')
+    : message === 'signing' ? 'signing'
+    : message === 'wrongNetwork' || message === 'unconfirmed' || notices.includes('wrongNetwork') ? 'danger' : 'info';
+  const icon = { info: 'info', danger: 'alert', safe: 'check', signing: 'clock', summit: 'flag' }[tone];
+  el('banner').dataset.tone = tone;
+  document.getElementById('banner-icon')!.setAttribute('href', '#i-' + icon);
+  el('banner-title').textContent = outcome ? describeTurn(outcome) : t(message);
+  el('banner-detail').textContent = [
+    ...(message === 'disconnected' ? [t('disabled')] : []),
+    ...notices.map(key => t(key)),
+  ].join(' ');
+}
+
+function syncControls() {
+  connect.disabled = refresh.disabled = pending;
+  connect.classList.toggle('connect', !player);
+  connect.textContent = t(player ? 'disconnect' : 'connect');
+  el('address').hidden = refresh.hidden = !player;
+  el('address').classList.toggle('wrong', Boolean(player && !testnet));
+  el('address').textContent = player ? player.slice(0, 6) + '…' + player.slice(-4) : '';
+  for (const button of buttons) button.disabled = pending || !player || !testnet;
+}
+
+function showStats() {
+  const stats = lastStats;
+  const altitude = (value: number) => t('altitude', value);
+  const camp = camps[stats?.camp ?? 0];
+  el('camp').textContent = camp.name;
+  el('altitude').textContent = altitude(camp.altitude);
+  el('time').textContent = stats?.minutes == null ? t('empty') : t('minutes', stats.minutes);
+  el('total').textContent = total == null ? t('empty') : String(total);
+  for (const key of ['flags', 'turns', 'best'] as const) {
+    const value = stats?.[key];
+    el(key).textContent = value == null || (key === 'best' && value === 0) ? t('empty') : String(value);
+  }
+  const mapCamp = summitPreview === undefined ? (stats?.camp ?? 0) : 6;
+  renderMountain(mapCamp, Boolean(summitPreview !== undefined || stats?.flags), altitude,
+    t('mapDescription', camps.map(c => `${c.name} (${altitude(c.altitude)})`).join(', '), camps[mapCamp].name, stats?.flags ?? 0));
+}
+
+function stopSummitPreview() {
+  clearTimeout(summitPreview);
+  summitPreview = undefined;
+}
+
+function setMessage(next: Message) {
+  message = next;
+  outcome = undefined;
+  notices = [];
+  renderBanner();
 }
 
 async function busy(action: () => Promise<void>) {
   if (pending) return;
   pending = true;
+  revision++;
   syncControls();
+  try { await action(); }
+  finally { pending = false; syncControls(); }
+}
+
+function saveStats(stats: NonNullable<typeof lastStats>) {
+  lastStats = stats;
+  total = stats.summits;
+  showStats();
+}
+
+async function refreshPlayer(address: string) {
+  const [network, stats] = await Promise.allSettled([onTestnet(), getStats(address)]);
+  testnet = network.status === 'fulfilled' && network.value;
+  notices = [];
+  if (network.status === 'rejected') notices.push('networkFailed');
+  else if (!testnet) notices.push('wrongNetwork');
+  if (stats.status === 'rejected') notices.push('statsFailed');
+  else saveStats(stats.value);
+  renderBanner();
+}
+
+async function refreshQuietly(reportInitialFailure = false) {
+  if (pending || (!reportInitialFailure && document.hidden)) return;
+  const address = player;
+  const ticket = ++revision;
   try {
-    await action();
-  } finally {
-    pending = false;
-    syncControls();
+    if (address) {
+      const stats = await getStats(address);
+      if (ticket === revision) saveStats(stats);
+    } else {
+      const summits = await getTotalSummits();
+      if (ticket === revision) { total = summits; showStats(); }
+    }
+  } catch {
+    if (reportInitialFailure && ticket === revision) { notices = ['statsFailed']; renderBanner(); }
+    // Leave the previously displayed values in place.
   }
 }
 
-async function refreshPlayer(address: string, message: string) {
-  const [network, stats] = await Promise.allSettled([onTestnet(), getStats(address)]);
-  testnet = network.status === 'fulfilled' && network.value;
-  if (network.status === 'rejected') message += ' No pudimos comprobar la red de Varial.';
-  else if (!testnet) message += ' ' + switchNetwork;
-  if (stats.status === 'rejected') message += ' No pudimos actualizar tus datos de Testnet.';
-  else lastStats = stats.value;
-  showStats(lastStats);
-  status.textContent = message;
-}
-
-// Keeps the camp and the remaining time current, so an expired climb shows up
-// without a click. Quiet: it never touches the status message.
-setInterval(() => {
-  if (!player || pending || document.hidden) return;
-  const address = player;
-  getStats(address).then((stats) => {
-    if (player !== address || pending) return;
-    lastStats = stats;
-    showStats(stats);
-  }, () => undefined);
-}, AUTO_REFRESH_MS);
-
-wallet.addEventListener('click', () => void busy(async () => {
-  install.hidden = true;
-  friendbot.hidden = true;
+connect.addEventListener('click', () => void busy(async () => {
+  install.hidden = friendbot.hidden = true;
   try {
     if (player) {
       await disconnectWallet();
       player = null;
       testnet = false;
       lastStats = undefined;
+      stopSummitPreview();
       showStats();
-      status.textContent = 'Conecta tu billetera para jugar.';
+      setMessage('disconnected');
       return;
     }
     player = await connectWallet();
     if (!player) {
       install.hidden = false;
-      status.textContent = 'No encontramos Varial. Instala o activa la extensión para jugar.';
+      setMessage('missing');
       return;
     }
-    await refreshPlayer(player, 'Billetera conectada.');
+    setMessage('connected');
+    await refreshPlayer(player);
   } catch (error) {
-    status.textContent = error instanceof Error ? error.message : 'No pudimos acceder a Varial.';
+    setMessage(error instanceof WalletError ? error.key : 'walletFailed');
   }
 }));
 
 refresh.addEventListener('click', () => void busy(async () => {
-  if (player) await refreshPlayer(player, 'Consulta de la partida.');
+  if (!player) return;
+  friendbot.hidden = true;
+  setMessage('consulted');
+  await refreshPlayer(player);
 }));
 
-for (const button of trails) button.addEventListener('click', () => void busy(async () => {
+for (const button of buttons) button.addEventListener('click', () => void busy(async () => {
   if (!player || !testnet) return;
   const address = player;
   friendbot.hidden = true;
-  status.textContent = 'Preparando el turno. Confirma la firma en Varial.';
+  stopSummitPreview();
+  showStats();
+  setMessage('signing');
   try {
     testnet = await onTestnet();
-    if (!testnet) {
-      status.textContent = switchNetwork;
-      return;
+    if (!testnet) { setMessage('wrongNetwork'); return; }
+    const turn = await play(address, Number(button.dataset.trail));
+    outcome = turn;
+    lastStats = {
+      camp: turn.summit ? 0 : turn.camp,
+      minutes: null,
+      flags: turn.flags, turns: turn.summit ? 0 : turn.turns, best: turn.best,
+      summits: total ?? 0,
+    };
+    if (turn.summit) {
+      summitPreview = setTimeout(() => { summitPreview = undefined; showStats(); }, 3_200);
     }
-    const outcome = describeTurn(await play(address, Number(button.dataset.trail)));
-    status.textContent = outcome;
-    await refreshPlayer(address, outcome);
+    showStats();
+    renderBanner();
+    await refreshPlayer(address);
   } catch (error) {
     if (error instanceof Error && error.message === 'Account not found: ' + address) {
       friendbot.href = 'https://friendbot.stellar.org/?addr=' + encodeURIComponent(address);
       friendbot.hidden = false;
-      status.textContent = 'No encontramos tu cuenta en Testnet. Si aún no está financiada, pide XLM de prueba con Friendbot.';
+      setMessage('unfunded');
     } else if (error instanceof WalletError) {
       if (error instanceof WrongNetworkError) testnet = false;
-      status.textContent = error.message;
+      setMessage(error.key);
     } else if (error instanceof SentTransaction.Errors.TransactionStillPending) {
-      status.textContent = 'El turno sigue pendiente. Actualiza los datos antes de volver a jugar.';
+      setMessage('pending');
+    } else if (error instanceof Error && error.message.includes('InvalidTrail')) {
+      setMessage('invalidTrail');
     } else {
-      status.textContent = 'No pudimos confirmar el turno. Revisa la firma y la red en Varial, y actualiza los datos antes de volver a jugar.';
+      setMessage('unconfirmed');
     }
   }
 }));
 
-showStats();
+function renderPreferences() { updateCopy(); syncControls(); showStats(); renderBanner(); }
+el('theme').addEventListener('click', () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  remember('chirripo-theme', theme);
+  renderPreferences();
+});
+el('language').addEventListener('click', () => { toggleLocale(); renderPreferences(); });
+renderPreferences();
+void refreshQuietly(true);
+setInterval(() => void refreshQuietly(), 30_000);
