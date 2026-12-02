@@ -19,8 +19,7 @@ button svg{flex-shrink:0}
 .eyebrow{color:var(--muted);font-size:14px;font-weight:650;letter-spacing:.06em}
 .brand h1{font-size:clamp(22px,3vw,32px);line-height:1.15;letter-spacing:-.035em;font-weight:760}
 .top-actions{min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.network{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #a08255;background:#3b352a;color:#ffe0ad;border-radius:999px;font-size:14px;font-weight:650;white-space:nowrap}
-.network::before{content:"";height:8px;width:8px;background:#ffcf91;border-radius:100%}
+.network{padding:2px 6px;border-radius:3px;background:var(--hover);color:var(--ink);font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}
 .wallet{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .wallet button{padding:8px 16px;font-weight:700}
 .wallet .connect{background:var(--accent);color:#25291f;border-color:var(--accent)}
@@ -123,7 +122,6 @@ main{padding:16px 0}
 
 @media(max-width:360px){.wrap{width:calc(100% - 24px)}
 .brand{gap:8px}
-.network{padding:8px}
 .wallet button{padding:8px}
 .address{padding:4px 0;gap:4px}
 .stat-icon{display:none}
@@ -144,7 +142,7 @@ main{padding:16px 0}
 .brandmark{width:44px;height:44px}
 .top-actions{width:auto;flex:1 1 auto;justify-content:flex-start}
 .wallet{gap:4px;justify-content:flex-end}
-.wallet button,.network{padding:8px}
+.wallet button{padding:8px}
 .address{padding:4px;gap:4px}
 
 main{padding:16px 0}
@@ -197,11 +195,11 @@ h1,h2,.stat-value,.banner strong{color:var(--heading)}
 
 .top,.footer{border-color:var(--line)}
 
-.brandmark,.network{background:var(--panel);border-color:var(--line);border-radius:6px}
+.brandmark{background:var(--panel);border-color:var(--line);border-radius:6px}
 
-.network,.address,.contract,.elevation,.stat-detail{color:var(--ink)}
+.address,.contract,.elevation,.stat-detail{color:var(--ink)}
 
-.network::before,.address::before{opacity:0}
+.address::before{opacity:0}
 
 .address.wrong{color:var(--danger)}
 
@@ -330,11 +328,24 @@ button:focus-visible{outline-color:var(--heading)}
 .brand h1 { margin-top: 4px; }
 .top-actions > button { padding: 8px 12px; }
 .trails { grid-template-columns: repeat(3, round(down, calc((100% - 2 * var(--trail-gap)) / 3), 1px)); justify-content: center; --trail-gap: 12px; }
-@media (width < 1024px) { .trails { --trail-gap: 8px; } }
-@media (max-width: 420px) { .top-actions { flex-wrap: wrap; } }
-.trail { overflow-wrap: anywhere; }
-.trail-name { white-space: normal; }
 .trail-caption { line-height: 1.35; }
+.trail-desktop > span { display: inline-block; white-space: nowrap; }
+.trail-desktop > span + span { margin-inline-start: .25em; }
+.trail-mobile, .connect-short { display: none; }
+@media (width < 1024px) {
+  .top { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .top-actions, .wallet { display: contents; }
+  .brand { grid-area: 1 / 1 / 2 / -1; margin-inline-end: 76px; }
+  .network { grid-area: 1 / 5 / 2 / -1; justify-self: end; }
+  .top-actions button { grid-row: 2; grid-column: span 2; height: 44px; padding: 0 4px; white-space: nowrap; }
+  .top-actions #refresh { grid-row: 3; grid-column: 5 / span 2; }
+  .address { grid-row: 3; grid-column: 1 / span 4; }
+  .connect-full, .trail-desktop { display: none; }
+  .connect-short, .trail-mobile { display: block; }
+  .trails { --trail-gap: 8px; }
+  .trail { justify-content: flex-start; }
+  .trail-mobile > span { display: block; white-space: nowrap; }
+}
 .dot:not(.now, .done) { border-color: var(--muted); }
 .dot.now { background: var(--ocre-rotulo); }
 .legend > span { display: inline-flex; }

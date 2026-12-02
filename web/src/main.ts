@@ -42,8 +42,19 @@ function updateCopy() {
   el('language').lang = locale === 'es' ? 'en' : 'es';
   el('rule-rows').replaceChildren(...trails.map((trail, index) => {
     const odds = t('odds', trail.denominator);
-    buttons[index].querySelector('.trail-name')!.textContent = t(trail.name);
-    buttons[index].querySelector('.trail-caption')!.textContent = t(trail.descends ? 'captionDown' : 'caption', trail.gain, odds);
+    const button = buttons[index];
+    const nameText = t(trail.name);
+    const caption = t('caption', trail.gain, odds);
+    const drop = trail.descends ? [t('down')] : [];
+    button.setAttribute('aria-label', [nameText, caption, ...drop].join(', '));
+    button.querySelector('.trail-name')!.textContent = nameText;
+    const parts = (values: string[]) => values.map(value => {
+      const part = document.createElement('span');
+      part.textContent = value;
+      return part;
+    });
+    button.querySelector('.trail-desktop')!.replaceChildren(...parts([drop.length ? `${caption},` : caption, ...drop]));
+    button.querySelector('.trail-mobile')!.replaceChildren(...parts([trail.gain, odds, ...drop]));
     const row = document.createElement('tr');
     const name = document.createElement('th');
     name.scope = 'row';
@@ -81,7 +92,10 @@ function renderBanner() {
 function syncControls() {
   connect.disabled = refresh.disabled = pending;
   connect.classList.toggle('connect', !player);
-  connect.textContent = t(player ? 'disconnect' : 'connect');
+  const connectLabel = t(player ? 'disconnect' : 'connect');
+  connect.setAttribute('aria-label', connectLabel);
+  connect.querySelector('.connect-full')!.textContent = connectLabel;
+  connect.querySelector('.connect-short')!.textContent = t(player ? 'disconnect' : 'connectShort');
   el('address').hidden = refresh.hidden = !player;
   el('address').classList.toggle('wrong', Boolean(player && !testnet));
   el('address').textContent = player ? player.slice(0, 6) + '…' + player.slice(-4) : '';

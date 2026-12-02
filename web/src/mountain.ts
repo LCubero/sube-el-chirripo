@@ -51,7 +51,13 @@ let pts: number[][];if(mobile){const center=W*.31;pts=camps.map((_,i)=>[Math.rou
 const d=pts.map((p,i)=>i?`Q${(pts[i-1][0]+p[0])/2+((i%2)?8:-8)} ${pts[i-1][1]} ${p[0]} ${p[1]}`:`M${p[0]} ${p[1]}`).join(' ');add(r,'path',{d,fill:'none',stroke:'#102b2a','stroke-width':9,'stroke-linecap':'round'});add(r,'path',{d,fill:'none',stroke:'#e9c79a','stroke-width':3,'stroke-dasharray':'4 7','stroke-linecap':'round'});if(camp>0){const done=pts.slice(0,camp+1).map((p,i)=>i?`Q${(pts[i-1][0]+p[0])/2+((i%2)?8:-8)} ${pts[i-1][1]} ${p[0]} ${p[1]}`:`M${p[0]} ${p[1]}`).join(' ');add(r,'path',{d:done,fill:'none',stroke:'#b0e4be','stroke-width':4,'stroke-linecap':'round'});}
 pts.forEach(([x,y],i)=>{const current=i===camp,passed=i<camp;const color=current?'#ffcf91':passed?'#a9e2bd':'#c5d9cf';const dot=add(r,'g',{});if(current){add(dot,'circle',{cx:x,cy:y,r:15,fill:'#172f2c',stroke:'#ffcf91','stroke-width':2});add(dot,'circle',{cx:x,cy:y-2,r:3.3,fill:'#ffcf91'});add(dot,'path',{d:`M${x} ${y+7}l-5-6h10Z`,fill:'#ffcf91'});}else{add(dot,'circle',{cx:x,cy:y,r:7,fill:passed?'#a9e2bd':'#193b36',stroke:color,'stroke-width':2});if(passed)add(dot,'path',{d:`M${x-3} ${y}l2 2 4-4`,stroke:'#234c3b','stroke-width':1.5,fill:'none','stroke-linecap':'round'});}
 if(i===6){add(r,'path',{d:`M${x} ${y-17}v-24l20 5-20 6`,fill:flag?'#ffcf91':'#d9e5d8',stroke:'#203c38','stroke-width':1.5,'stroke-linejoin':'round'});}
-let lines=camps[i].lines;let tx,ty,anchor;if(mobile){tx=Math.round(W*.31)+54;ty=y-lines.length*10;anchor='start';}else{tx=x;ty=y+(i%2?34:-(lines.length*16+22));if(i===6)ty=y+34;anchor='middle';}
+const lines=camps[i].lines;
+// Put the summit text below the trail, opposite the flag. Leave room for the
+// incoming curve and the larger current-camp marker on the lower labels.
+const below = i === 6 || i % 2 === 1;
+const tx = mobile ? Math.round(W*.31)+54 : x;
+const ty = mobile ? y-lines.length*10 : y+(below ? 52 : -(lines.length*16+34));
+const anchor = mobile ? 'start' : 'middle';
 const label=add(r,'g',mobile?{'class':'camp-label'}:{});
 const t=add(label,'text',{x:tx,y:ty,'text-anchor':anchor,'font-size':14,'font-weight':current?750:650,fill:current?'#ffdcaa':'#f3f7ef','paint-order':'stroke','stroke':'#183530','stroke-width':3,'stroke-linejoin':'round'});lines.forEach((l,k)=>add(t,'tspan',{x:tx,dy:k?(mobile?20:16):0},l));add(t,'tspan',{x:tx,dy:mobile?20:16,'font-size':14,'font-weight':550,fill:current?'#ffdcaa':'#d1e4d8'},altitude(camps[i].altitude));
 if(mobile){const box=t.getBBox();const plate=node('rect',{x:box.x-8,y:box.y-4,width:box.width+16,height:box.height+8,rx:8,fill:'#172b31',stroke:current?'#ffcf91':'#65867a'});label.prepend(plate);}
