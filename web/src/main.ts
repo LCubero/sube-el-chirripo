@@ -22,6 +22,9 @@ contract.textContent = contractId;
 let player: string | null = null;
 let testnet = false;
 let pending = false;
+// Last stats read from the network; kept on screen if a later read fails.
+let lastStats: Awaited<ReturnType<typeof getStats>> | undefined;
+const AUTO_REFRESH_MS = 30_000;
 const switchNetwork = 'Cambia a Testnet en Varial para jugar.';
 
 function syncControls() {
@@ -61,9 +64,22 @@ async function refreshPlayer(address: string, message: string) {
   if (network.status === 'rejected') message += ' No pudimos comprobar la red de Varial.';
   else if (!testnet) message += ' ' + switchNetwork;
   if (stats.status === 'rejected') message += ' No pudimos actualizar tus datos de Testnet.';
-  showStats(stats.status === 'fulfilled' ? stats.value : undefined);
+  else lastStats = stats.value;
+  showStats(lastStats);
   status.textContent = message;
 }
+
+// Keeps the camp and the remaining time current, so an expired climb shows up
+// without a click. Quiet: it never touches the status message.
+setInterval(() => {
+  if (!player || pending || document.hidden) return;
+  const address = player;
+  getStats(address).then((stats) => {
+    if (player !== address || pending) return;
+    lastStats = stats;
+    showStats(stats);
+  }, () => undefined);
+}, AUTO_REFRESH_MS);
 
 wallet.addEventListener('click', () => void busy(async () => {
   install.hidden = true;
@@ -73,6 +89,7 @@ wallet.addEventListener('click', () => void busy(async () => {
       await disconnectWallet();
       player = null;
       testnet = false;
+      lastStats = undefined;
       showStats();
       status.textContent = 'Conecta tu billetera para jugar.';
       return;
