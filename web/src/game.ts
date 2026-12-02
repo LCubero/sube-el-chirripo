@@ -4,7 +4,7 @@ import type { Turn } from './bindings/src/index.js';
 import { camps, contractId, networkPassphrase, rpcUrl } from './config.ts';
 import { signForPlayer } from './wallet.ts';
 
-const options = { contractId, networkPassphrase, rpcUrl, restore: false };
+const options = { contractId, networkPassphrase, rpcUrl };
 const reader = new Client(options);
 const server = new rpc.Server(rpcUrl);
 
@@ -24,10 +24,10 @@ export async function getStats(player: string) {
 }
 
 export async function play(player: string, trail: number) {
+  const client = new Client({ ...options, publicKey: player });
   // restore: true lets the SDK restore archived entries (e.g. flags after ~30
   // idle days) before the turn, if the simulation asks for it.
-  const client = new Client({ ...options, publicKey: player, restore: true });
-  const transaction = await client.play({ player, trail });
+  const transaction = await client.play({ player, trail }, { restore: true });
   const sent = await transaction.signAndSend({
     signTransaction: (xdr) => signForPlayer(xdr, player),
   });
