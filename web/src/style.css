@@ -170,41 +170,7 @@ button.trail {
 /* Risk reads like a trail-sign traffic light: green, ochre, earth red. */
 .trail[data-card="2"] { --frame: var(--tierra); }
 .flag-options label:has(:checked) { border-color: var(--button-focus); }
-:is(#theme, #sound) { width: 44px; padding: 0; border-radius: 50%; }
-:root:not([data-theme="light"]) :is(#theme, #sound):not(:disabled) { --face-end: var(--granito-noche); }
-
-.language {
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  gap: 8px;
-  border-radius: 999px;
-  background: var(--granito-noche);
-}
-.language::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 3px auto 3px 3px;
-  width: 38px;
-  border-radius: inherit;
-  background: var(--ocre-rotulo);
-  transition: transform 170ms ease;
-}
-.language:has(#lang-en[aria-pressed="true"])::before { transform: translateX(52px); }
-.language:has(button:disabled)::before { opacity: 0; }
-.language button { width: 44px; padding: 0; border-radius: inherit; }
-.language button:not(:disabled) {
-  --rest: none;
-  --pressed: inset 0 0 0 1px var(--liquen);
-  --depth: 0px;
-  color: var(--nube);
-  background: transparent;
-  border-color: transparent;
-}
-.language button:not(:disabled)[aria-pressed="true"] { color: var(--granito-noche); }
 :is(button:not(:disabled, [aria-disabled="true"]), .flag-options label:not(:has(:disabled))):hover { border-color: var(--button-focus); }
-.language button:not(:disabled):hover { border-color: var(--liquen); }
 :is(button:not(:disabled, [aria-disabled="true"]), .flag-options label:not(:has(:disabled))):active {
   transform: translateY(var(--depth));
   box-shadow: var(--pressed);
@@ -229,10 +195,8 @@ button.trail {
   :is(button, .flag-options label) { border-color: ButtonText; border-block-end-width: max(1px, var(--depth)); }
   :is(button:disabled, button[aria-disabled="true"], .flag-options label:has(:disabled)) { border-color: GrayText; }
   :is(button:focus-visible, .flag-options label:has(:focus-visible)) { outline-color: Highlight; }
-  .flag-options label:has(:checked), .language button:not(:disabled)[aria-pressed="true"] { border-color: Highlight; }
-  .language button:not(:disabled) { border-style: solid; border-color: ButtonText; }
+  .flag-options label:has(:checked) { border-color: Highlight; }
 }
-/* The existing page-wide reduced-motion rule also covers the pill thumb. */
 .recovery-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; border: 1px solid var(--danger); background: var(--danger-bg); }
 .recovery-warning p { flex-basis: 100%; color: var(--danger); }
 .recovery-warning button { padding: 6px 10px; }
@@ -434,8 +398,25 @@ dialog::backdrop { background: #13181ab8; }
   gap: 12px; padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .panel-head h2 { font-size: 20px; }
 .sheet { display: grid; gap: 12px; padding: 16px; }
-.preferences { display: grid; gap: 12px; }
-.preferences > div { display: flex; gap: 8px; justify-content: space-between; align-items: center; min-height: 44px; }
+.panel-title { display: flex; gap: 8px; align-items: center; }
+.panel-icon { width: 20px; height: 20px; flex: none; color: var(--accent); }
+.preferences { display: grid; }
+.preference-row {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px;
+  align-items: center; min-height: 44px; padding: 12px 0; border-bottom: 1px solid var(--line);
+}
+.preference-row:first-child { padding-top: 0; }
+.preference-copy { display: grid; gap: 4px; }
+.preference-copy label { font-weight: 700; }
+.preference-copy p { color: var(--muted); }
+.preference-choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.preference-row button { padding-inline: 8px; }
+.preference-row button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -4px; }
+.preference-row button:focus-visible { outline-offset: 3px; }
+.preference-row.position-row { display: none; }
+@media (forced-colors: active) {
+  .preference-row button[aria-pressed="true"] { outline-color: Highlight; }
+}
 .sheet :is(p,table,dt,dd) { font-size: 14px; }
 .sheet table { width: 100%; border-collapse: collapse; }
 .sheet :is(th,td) { padding: 6px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -444,13 +425,13 @@ dialog::backdrop { background: #13181ab8; }
 .footer a { min-height: 44px; }
 .player-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .player-stats > div { display: grid; gap: 4px; padding: 8px; background: var(--panel); border-radius: 6px; }
-.nick-form { display: grid; gap: 8px; }
+.nick-form .nick-fields, #nick-hint { grid-column: 2 / -1; }
 .nick-fields { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
-.nick-fields input { min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 6px;
+.nick-fields input { min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--muted, var(--ink)); border-radius: 6px;
   background: var(--panel); color: var(--ink); font: inherit; }
 .nick-fields input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nick-fields input[aria-invalid="true"] { border-color: var(--danger); }
-#nick-hint { min-height: 3em; }
+#nick-hint { min-height: 2.5em; }
 .leader-nick { display: block; }
 .player-stats dd { font-size: 20px; font-weight: 800; color: var(--accent); }
 @media (width < 1024px) {
@@ -461,6 +442,18 @@ dialog::backdrop { background: #13181ab8; }
 }
 @media (min-width: 1024px) {
   .stats { width: min(100%,950px); justify-self: center; }
+  .preference-row.position-row { display: grid; }
+  :root[data-panel="left"] .game:not(.show-intro) {
+    grid-template-columns: 208px minmax(0, 1fr);
+    grid-template-rows: auto minmax(var(--scene-min-height, 180px), 1fr) auto;
+  }
+  :root[data-panel="left"] .game:not(.show-intro) > .top { grid-column: 1 / -1; grid-row: 1; }
+  :root[data-panel="left"] .game:not(.show-intro) > .stats {
+    grid-column: 1; grid-row: 2 / 4; grid-template-columns: minmax(0, 1fr); align-self: start;
+  }
+  :root[data-panel="left"] .climb-bonuses { grid-template-columns: 1fr; text-align: start; padding: 4px 8px; }
+  :root[data-panel="left"] .map-space { grid-column: 2; grid-row: 2; }
+  :root[data-panel="left"] .dock { grid-column: 2; grid-row: 3; }
 }
 .wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .wallet button { padding: 6px 10px; }
@@ -488,3 +481,7 @@ dialog::backdrop { background: #13181ab8; }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+:root[data-motion="reduce"] button:active:not(:disabled) { transform: none; }

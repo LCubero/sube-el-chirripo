@@ -15,10 +15,7 @@ export function resourceMargin(budget: ResourceBudget): ResourceBudget {
     instructions: Math.ceil(budget.instructions * 1.25),
     diskReadBytes: Math.ceil((budget.diskReadBytes + 2048) * 1.25),
     writeBytes: Math.ceil((budget.writeBytes + 1024) * 1.5),
-    // The simulation may take a non-summit branch while the real play reaches the summit and
-    // grows the leaderboard, which needs more refundable rent. Unused resource fee is refunded,
-    // so a fixed 0.2 XLM buffer (still far under the 2 XLM cap) keeps summit plays from failing.
-    fee: (budget.fee * 3n + 1n) / 2n + REFUNDABLE_BUFFER_STROOPS,
+    fee: (budget.fee * 3n + 1n) / 2n,
   };
 }
 
@@ -239,10 +236,13 @@ export async function submitAction<A extends TxAction>(action: A, { server, clie
     }
     const data = simulation.transactionData.build();
     const margin = resourceMargin({ ...data.resources, fee: BigInt(simulation.minResourceFee) });
-    checkFee(margin.fee);
+    // The real play can reach the summit and grow the leaderboard even when simulation did not.
+    // Hold extra refundable rent only for plays; the same fee cap still applies.
+    const fee = margin.fee + (method === 'play' ? REFUNDABLE_BUFFER_STROOPS : 0n);
+    checkFee(fee);
     const adjusted = new SorobanDataBuilder(data)
       .setResources(margin.instructions, margin.diskReadBytes, margin.writeBytes)
-      .setResourceFee(margin.fee.toString()).build();
+      .setResourceFee(fee.toString()).build();
     const assembled = rpc.assembleTransaction(raw, simulation).build();
     const tx = TransactionBuilder.cloneFrom(assembled, { fee: BASE_FEE }).setSorobanData(adjusted).build();
     // The simulation ledger is a conservative pre-submission lower bound, even if send loses its response.

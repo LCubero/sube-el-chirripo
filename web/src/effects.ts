@@ -1,7 +1,7 @@
 import { distanceAtStep } from './route.ts';
 import { flagColors } from './flags.ts';
 
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => document.documentElement.dataset.motion === 'reduce';
 const svg = 'http://www.w3.org/2000/svg';
 function node<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>) {
   const element = document.createElementNS(svg, tag);

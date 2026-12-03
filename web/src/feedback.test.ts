@@ -53,7 +53,7 @@ describe('sound preference', () => {
 });
 
 it('skips all motion effects and applies the die face instantly under reduced motion', () => {
-  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  vi.stubGlobal('document', { documentElement: { dataset: { motion: 'reduce' } } });
   const animate = vi.fn();
   const append = vi.fn();
   const die = { dataset: {}, animate } as unknown as SVGElement;

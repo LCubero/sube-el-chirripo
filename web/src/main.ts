@@ -11,6 +11,7 @@ import type { Message } from './i18n.ts';
 import { setupIntroCarousel } from './intro.ts';
 import { renderMountain } from './mountain.ts';
 import { animateMarker, animateLandslide, animateSummit, animateQuetzal, showDie } from './effects.ts';
+import { shouldReduceMotion } from './preferences.ts';
 import { createSound } from './sound.ts';
 import { connectWallet, disconnectWallet, onTestnet, WalletError, WrongNetworkError } from './wallet.ts';
 
@@ -22,9 +23,7 @@ const die = document.querySelector<SVGElement>('#die')!;
 let rolling = false;
 function showSoundPreference() {
   soundButton.setAttribute('aria-pressed', String(sound.enabled));
-  soundButton.title = t(sound.enabled ? 'soundOff' : 'soundOn');
-  soundButton.setAttribute('aria-label', soundButton.title);
-  el('sound-icon').setAttribute('href', sound.enabled ? '#i-speaker' : '#i-muted');
+  soundButton.textContent = t(sound.enabled ? 'optionOn' : 'optionOff');
 }
 soundButton.addEventListener('click', () => { sound.toggle(); showSoundPreference(); });
 document.addEventListener('click', event => {
@@ -67,6 +66,30 @@ el('contract-label').textContent = contractId.slice(0, 4) + '…' + contractId.s
 contract.title = contractId;
 
 let theme = preference('chirripo-theme', 'dark', 'light');
+let panelPosition = preference('chirripo-panel', 'top', 'left');
+let motionPreference = preference('chirripo-motion', 'system', 'reduce');
+const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const motionButton = el<HTMLButtonElement>('motion');
+function showMotionPreference() {
+  const reduced = shouldReduceMotion(systemMotion.matches, motionPreference === 'reduce');
+  document.documentElement.dataset.motion = reduced ? 'reduce' : 'system';
+  motionButton.setAttribute('aria-pressed', String(reduced));
+  motionButton.textContent = t(reduced ? 'optionOn' : 'optionOff');
+  motionButton.disabled = systemMotion.matches;
+  el('motion-help').textContent = t(systemMotion.matches ? 'motionSystem' : 'motionHelp');
+}
+systemMotion.addEventListener('change', showMotionPreference);
+motionButton.addEventListener('click', () => {
+  motionPreference = motionPreference === 'system' ? 'reduce' : 'system';
+  remember('chirripo-motion', motionPreference);
+  showMotionPreference();
+});
+function showPanelPosition() {
+  document.documentElement.dataset.panel = panelPosition;
+  for (const position of ['top', 'left'] as const) {
+    el('panel-' + position).setAttribute('aria-pressed', String(panelPosition === position));
+  }
+}
 let player: string | null = null;
 let testnet = false;
 let pending = false;
@@ -126,12 +149,12 @@ function updateCopy() {
     node.setAttribute('aria-label', label);
     if (node.dataset.open) node.title = label;
   }
-  const themeButton = el<HTMLButtonElement>('theme');
-  themeButton.setAttribute('aria-pressed', String(theme === 'dark'));
-  themeButton.setAttribute('aria-label', t('dark'));
-  themeButton.title = t(theme === 'dark' ? 'light' : 'darkTooltip');
-  el('theme-icon').setAttribute('href', theme === 'dark' ? '#i-sun' : '#i-moon');
+  for (const choice of ['dark', 'light'] as const) {
+    el('theme-' + choice).setAttribute('aria-pressed', String(theme === choice));
+  }
   showSoundPreference();
+  showMotionPreference();
+  showPanelPosition();
   for (const lang of ['es', 'en'] as const) el('lang-' + lang).setAttribute('aria-pressed', String(locale === lang));
   showNickHint();
   el('rule-rows').replaceChildren(...trails.map((trail, id) => {
@@ -683,7 +706,7 @@ el('nick-form').addEventListener('submit', event => {
     nickInput.focus();
     return;
   }
-  el<HTMLDialogElement>('panel-statistics').close();
+  el<HTMLDialogElement>('panel-options').close();
   void runAction(player => ({ method: 'set_nick', player, nick }));
 });
 
@@ -714,11 +737,20 @@ for (const panel of document.querySelectorAll<HTMLDialogElement>('dialog')) {
 }
 
 function renderPreferences() { updateCopy(); syncControls(); showStats(); showBoard(); renderBanner(); renderSummit(); }
-el('theme').addEventListener('click', () => {
-  theme = theme === 'dark' ? 'light' : 'dark';
-  remember('chirripo-theme', theme);
-  renderPreferences();
-});
+for (const choice of ['dark', 'light'] as const) {
+  el('theme-' + choice).addEventListener('click', () => {
+    theme = choice;
+    remember('chirripo-theme', theme);
+    renderPreferences();
+  });
+}
+for (const position of ['top', 'left'] as const) {
+  el('panel-' + position).addEventListener('click', () => {
+    panelPosition = position;
+    remember('chirripo-panel', position);
+    showPanelPosition();
+  });
+}
 for (const lang of ['es', 'en'] as const) {
   el('lang-' + lang).addEventListener('click', () => { setLocale(lang); renderPreferences(); });
 }

@@ -96,6 +96,7 @@ describe('write controls', () => {
     let settleRecovery!: (result: Status) => void;
     const recoverAction = vi.fn(() => new Promise<Status>(resolve => { settleRecovery = resolve; }));
     vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {} }));
     vi.stubGlobal('document', {
       documentElement: new Node(), getElementById: node,
       querySelector: (selector: string) => node(selector.slice(1)),
@@ -170,16 +171,20 @@ describe('write controls', () => {
 
   it('submits one nickname write only after ASCII validation', () =>
     withWriteControls(async ({ node, player, act, flush }) => {
+      const options = node('panel-options');
+      options.showModal();
       node('nick').value = 'Inválido';
       node('nick-form').fire('submit');
       await flush();
       expect(act).not.toHaveBeenCalled();
       expect(node('nick-hint').textContent).toContain('ASCII');
+      expect(options.open).toBe(true);
       node('nick').value = '  Pura Vida_5  ';
       node('nick-form').fire('submit');
       await flush();
       expect(act).toHaveBeenCalledExactlyOnceWith({ method: 'set_nick', player, nick: 'Pura Vida_5' }, expect.any(Function));
       expect(node('banner-title').textContent).toBe('Apodo guardado.');
+      expect(options.open).toBe(false);
     }));
 
   it('uses the same camp for the HUD and mountain, including after a summit reset', () =>
@@ -386,15 +391,15 @@ describe('recovery deadline', () => {
 });
 
 describe('resourceMargin', () => {
-  it('rounds up multipliers and covers a summit write budget', () => {
+  it('rounds up multipliers for the ordinary write budget', () => {
     expect(resourceMargin({ instructions: 101, diskReadBytes: 1001, writeBytes: 648, fee: 100n })).toEqual({
-      instructions: 127, diskReadBytes: 3812, writeBytes: 2508, fee: 150n + REFUNDABLE_BUFFER_STROOPS,
+      instructions: 127, diskReadBytes: 3812, writeBytes: 2508, fee: 150n,
     });
   });
 
   it('adds byte headroom even if simulation declares none, and rounds the fee up', () => {
     expect(resourceMargin({ instructions: 0, diskReadBytes: 0, writeBytes: 0, fee: 101n })).toEqual({
-      instructions: 0, diskReadBytes: 2560, writeBytes: 1536, fee: 152n + REFUNDABLE_BUFFER_STROOPS,
+      instructions: 0, diskReadBytes: 2560, writeBytes: 1536, fee: 152n,
     });
   });
 });
@@ -421,10 +426,10 @@ function fixture(fee = '100', restoreFee?: string) {
     tx.sign(keypair);
     return tx.toXDR();
   });
-  const run = () => submitAction({ method: 'set_flag', player, style: 3 }, {
-    server, sign, client: new Client({ contractId, networkPassphrase, rpcUrl }),
-  });
-  return { run, account, simulation, send, poll, sign, server, keypair };
+  const options = { server, sign, client: new Client({ contractId, networkPassphrase, rpcUrl }) };
+  const run = () => submitAction({ method: 'set_flag', player, style: 3 }, options);
+  const play = () => submitAction({ method: 'play', player, card: 0, expected: 0n }, options);
+  return { run, play, account, simulation, send, poll, sign, server, keypair };
 }
 
 describe('submitAction', () => {
@@ -500,6 +505,33 @@ describe('submitAction', () => {
       await expect(run()).rejects.toMatchObject({ key: 'simulationFailed', code });
     },
   );
+
+  it('surfaces staleTurn on simulation Error #5 before requesting a signature', async () => {
+    const { play, simulation, sign, send } = fixture();
+    simulation.mockResolvedValue({ _parsed: true, id: 'test', latestLedger: 1, events: [], error: 'HostError: Error(Contract, #5)' });
+    await expect(play()).rejects.toMatchObject({ key: 'staleTurn' });
+    expect(sign).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('signs play with summit rent headroom and surfaces staleTurn on confirmation Error #5', async () => {
+    const { play, poll, send, sign } = fixture();
+    const event = new xdr.DiagnosticEvent({ inSuccessfulContractCall: false, event: new xdr.ContractEvent({
+      ext: xdr.ExtensionPoint.v0(), contractId: null, type: xdr.ContractEventType.diagnostic,
+      body: xdr.ContractEventBody.v0(new xdr.ContractEventV0({ topics: [xdr.ScVal.scvSymbol('error')],
+        data: xdr.ScVal.scvError(xdr.ScError.sceContract(5)),
+      })),
+    }) });
+    poll.mockResolvedValue({ status: rpc.Api.GetTransactionStatus.FAILED, diagnosticEventsXdr: [event] } as rpc.Api.GetTransactionResponse);
+    await expect(play()).rejects.toMatchObject({ key: 'staleTurn' });
+    expect(sign).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    const [signed] = send.mock.calls[0];
+    const envelope = (signed as Transaction).toEnvelope();
+    if (envelope.type !== 'envelopeTypeTx' || envelope.value.tx.ext.type !== 'sorobanData') throw new Error('Missing data');
+    expect(envelope.value.tx.ext.value.resourceFee).toBe(150n + REFUNDABLE_BUFFER_STROOPS);
+    expect(signed.fee).toBe(String(250n + REFUNDABLE_BUFFER_STROOPS));
+  });
 
   it('shows a short confirmation diagnostic without logging the raw event', async () => {
     const { poll, run } = fixture();
@@ -596,8 +628,8 @@ describe('submitAction', () => {
         const soroban = envelope.value.tx.ext.value;
         expect(soroban.resources.footprint.toXdr()).toEqual(data.build().resources.footprint.toXdr());
         expect(soroban.resources.writeBytes).toBe(2508);
-        expect(soroban.resourceFee).toBe(150n + REFUNDABLE_BUFFER_STROOPS);
-        expect(tx.fee).toBe(String(250n + REFUNDABLE_BUFFER_STROOPS));
+        expect(soroban.resourceFee).toBe(150n);
+        expect(tx.fee).toBe('250');
         expect(tx.sequence).toBe('10');
         tx.sign(keypair);
         return tx.toXDR();
