@@ -3,12 +3,15 @@ extern crate std;
 
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, AuthorizedFunction, AuthorizedInvocation, Ledger},
+    testutils::{
+        storage::{Instance as _, Persistent as _},
+        Address as _, AuthorizedFunction, AuthorizedInvocation, Ledger,
+    },
     xdr::{ContractDataDurability, LedgerKey, ScVal},
     Address, Env, IntoVal,
 };
 
-use crate::storage::{CLIMB_WINDOW, LONG_TTL_THRESHOLD};
+use crate::storage::{DataKey, CLIMB_WINDOW, LONG_TTL_EXTEND_TO, LONG_TTL_THRESHOLD};
 use crate::{
     Error, SubeElChirripo, SubeElChirripoClient, Turn, CAMP_CARD, STARTING_HAND, SUMMIT_CAMP,
 };
@@ -161,7 +164,13 @@ fn card_not_in_hand_changes_nothing() {
 #[test]
 fn acampar_renews_the_window_and_deals_without_rolling() {
     let (env, client, player) = setup();
+    let advanced = (0..MAX_PLAYS)
+        .map(|_| client.play(&player, &client.climb(&player).hand.0))
+        .find(|turn| turn.camp > 0)
+        .expect("trail cards never advanced the climb");
+    assert!(!advanced.summit);
     let mut before = client.climb(&player);
+    assert_eq!(before.camp, advanced.camp);
     let mut changed = false;
     for _ in 0..12 {
         let stats = client.player(&player);
@@ -173,11 +182,14 @@ fn acampar_renews_the_window_and_deals_without_rolling() {
         assert!(turn.rested);
         assert_eq!(turn.roll, 0);
         assert!(!turn.landslide && !turn.quetzal && !turn.summit);
+        assert_eq!((turn.camp, turn.turns), (before.camp, before.turns + 1));
         assert_eq!((after.camp, after.turns), (before.camp, before.turns + 1));
         assert_eq!(after.expires_ledger, env.ledger().sequence() + CLIMB_WINDOW);
         assert!(after.expires_ledger > before.expires_ledger);
         assert_eq!(after.hand, turn.hand);
-        assert_eq!(client.player(&player).rests, stats.rests + 1);
+        let after_stats = client.player(&player);
+        assert_eq!(after_stats.rests, stats.rests + 1);
+        assert_eq!(after_stats.turns_total, stats.turns_total + 1);
         changed |= after.hand != before.hand;
         before = after;
     }
@@ -388,8 +400,44 @@ fn play_changes_the_same_ledger_keys_on_rest_trail_and_summit() {
         });
         (turn, changed)
     };
-    // Warm up first so code TTL creation/renewal is not part of the diff.
     client.play(&player, &CAMP_CARD);
+    let player_key = DataKey::Player(player.clone());
+    let ttls = || {
+        env.as_contract(&client.address, || {
+            (
+                env.storage().persistent().get_ttl(&player_key),
+                env.storage().instance().get_ttl(),
+            )
+        })
+    };
+    for card in [CAMP_CARD, STARTING_HAND.0] {
+        // Seed this case independently so a missing renewal fails after the play,
+        // not because the initial Player entry expired before it could be tested.
+        env.as_contract(&client.address, || {
+            env.storage().persistent().extend_ttl(
+                &player_key,
+                LONG_TTL_EXTEND_TO,
+                LONG_TTL_EXTEND_TO,
+            );
+            env.storage()
+                .instance()
+                .extend_ttl(LONG_TTL_EXTEND_TO, LONG_TTL_EXTEND_TO);
+        });
+        let elapsed = LONG_TTL_EXTEND_TO - LONG_TTL_THRESHOLD + 1;
+        env.ledger()
+            .set_sequence_number(env.ledger().sequence() + elapsed);
+        let below_threshold = LONG_TTL_THRESHOLD - 1;
+        assert_eq!(ttls(), (below_threshold, below_threshold));
+        let turn = client.play(&player, &card);
+        assert_eq!(turn.rested, card == CAMP_CARD);
+        assert_eq!(
+            ttls(),
+            (LONG_TTL_EXTEND_TO, LONG_TTL_EXTEND_TO),
+            "Player and instance TTL must renew on card {card}"
+        );
+    }
+
+    // Compare footprints without contract-code TTL renewal in the snapshot diffs.
     let (rest, keys) = play_and_changed_keys(CAMP_CARD);
     assert!(rest.rested);
     assert_eq!(keys.len(), 3, "changed keys: {keys:#?}");
