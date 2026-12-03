@@ -97,6 +97,20 @@ impl SubeElChirripo {
             .publish(&env);
             0
         } else {
+            // A ranked player's row mirrors their record, so a quetzal found
+            // between summits shows up (and breaks ties) right away.
+            if quetzal && rows.iter().any(|row| row.player == player) {
+                upsert_leader(
+                    &mut rows,
+                    LeaderRow {
+                        player: player.clone(),
+                        best: stats.best,
+                        flags: stats.flags,
+                        quetzals: stats.quetzals,
+                        flag_style: stats.flag_style,
+                    },
+                );
+            }
             storage::save_climb(&env, &player, camp, turns)
         };
 

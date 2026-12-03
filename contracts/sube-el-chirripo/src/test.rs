@@ -427,3 +427,26 @@ fn set_flag_requires_auth_and_updates_stats_and_leaderboard() {
     assert_eq!(client.player(&player), stats);
     assert_eq!(client.leaderboard(), rows);
 }
+
+#[test]
+fn ranked_row_tracks_quetzals_between_summits() {
+    let (_env, client, player) = setup();
+    play_until_summit(&client, &player, 1);
+
+    let mut found = false;
+    for _ in 0..MAX_PLAYS {
+        let turn = client.play(&player, &0);
+        let row_quetzals = client
+            .leaderboard()
+            .iter()
+            .find(|row| row.player == player)
+            .map(|row| row.quetzals)
+            .unwrap();
+        assert_eq!(row_quetzals, client.player(&player).quetzals);
+        if turn.quetzal && !turn.summit {
+            found = true;
+            break;
+        }
+    }
+    assert!(found, "no quetzal between summits in {MAX_PLAYS} plays");
+}
