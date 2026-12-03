@@ -67,9 +67,12 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
   }
   async function numericStat(id: string) {
     const stat = page.locator(`#${id}`);
-    await expect(stat).toBeVisible();
+    // On narrow phones (≤480 px) the flags cell moves to the 📊 panel by design, so the
+    // hidden HUD value is still checked through its text, not its visibility.
+    const hiddenByDesign = id === 'flags' && (page.viewportSize()?.width ?? 1024) <= 480;
+    if (!hiddenByDesign) await expect(stat).toBeVisible();
     await expect(stat).toHaveText(/^\d+$/);
-    return Number(await stat.innerText());
+    return Number(await stat.textContent());
   }
   async function play(index: number) {
     const previousCamp = camps.indexOf(await page.locator('#camp').innerText());
