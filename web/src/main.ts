@@ -7,9 +7,26 @@ import { confirmationFailure, PendingTxError, TxError, type TxAction, type TxSte
 import { camps, locale, preference, remember, t, setLocale, trails } from './i18n.ts';
 import type { Message } from './i18n.ts';
 import { renderMountain } from './mountain.ts';
+import { animateMarker, animateLandslide, animateSummit, animateQuetzal, showDie } from './effects.ts';
+import { createSound } from './sound.ts';
 import { connectWallet, disconnectWallet, onTestnet, WalletError, WrongNetworkError } from './wallet.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const sound = createSound();
+const soundButton = el<HTMLButtonElement>('sound');
+const landscape = document.querySelector<SVGSVGElement>('#landscape')!;
+const die = document.querySelector<SVGElement>('#die')!;
+let rolling = false;
+function showSoundPreference() {
+  soundButton.setAttribute('aria-pressed', String(sound.enabled));
+  soundButton.title = t(sound.enabled ? 'soundOff' : 'soundOn');
+  el('sound-icon').setAttribute('href', sound.enabled ? '#i-speaker' : '#i-muted');
+}
+soundButton.addEventListener('click', () => { sound.toggle(); showSoundPreference(); });
+document.addEventListener('click', event => {
+  if (event.isTrusted && !soundButton.contains(event.target as Node)) sound.unlock();
+}, { capture: true });
+
 const connect = el<HTMLButtonElement>('connect');
 const refresh = el<HTMLButtonElement>('refresh');
 const install = el<HTMLAnchorElement>('install');
@@ -70,6 +87,7 @@ function updateCopy() {
   themeButton.setAttribute('aria-label', t('dark'));
   themeButton.title = t(theme === 'dark' ? 'light' : 'darkTooltip');
   el('theme-icon').setAttribute('href', theme === 'dark' ? '#i-sun' : '#i-moon');
+  showSoundPreference();
   for (const lang of ['es', 'en'] as const) el('lang-' + lang).setAttribute('aria-pressed', String(locale === lang));
   el('rule-rows').replaceChildren(...trails.map((trail, index) => {
     const odds = t('odds', trail.denominator);
@@ -97,7 +115,7 @@ function updateCopy() {
 }
 
 function describeTurn(turn: Turn) {
-  if (turn.summit) return t('summit', turn.turns, turn.flags, turn.best);
+  if (turn.summit) return t('roll', turn.roll, t('summit', turn.turns, turn.flags, turn.best));
   const name = camps[turn.camp].name;
   const gain = turn.camp - turn.camp_before;
   const event = turn.landslide
@@ -112,6 +130,7 @@ function renderBanner() {
     : message === 'wrongNetwork' || message === 'unconfirmed' || message === 'expired' || message === 'outcomeUnknown' || notices.includes('wrongNetwork') ? 'danger' : 'info';
   const icon = { info: 'info', danger: 'alert', safe: 'check', signing: 'clock', summit: 'flag' }[tone];
   el('banner').dataset.tone = tone;
+  showDie(die, outcome?.roll ?? (rolling ? 'rolling' : undefined));
   document.getElementById('banner-icon')!.setAttribute('href', '#i-' + icon);
   const diagnostic = message === 'unconfirmed' && (issueCode === 'FOOTPRINT' || issueCode === 'RESOURCES');
   el('banner-title').textContent = outcome ? describeTurn(outcome) : t(message, issueCode ?? '') + (diagnostic ? ` (${issueCode})` : '');
@@ -165,6 +184,7 @@ function stopSummitPreview() {
 
 function setMessage(next: Message, code?: string) {
   message = next;
+  if (next !== 'confirming' && next !== 'pending') rolling = false;
   issueCode = code;
   outcome = undefined;
   notices = [];
@@ -283,18 +303,28 @@ refresh.addEventListener('click', () => void busy(async () => {
 }));
 
 function showTurn(turn: Turn) {
+  rolling = false;
   outcome = turn;
   lastStats = {
     camp: turn.summit ? 0 : turn.camp, minutes: null,
     flags: turn.flags, turns: turn.summit ? 0 : turn.turns, best: turn.best,
     flag_style: savedStyle(), quetzals: turn.quetzals,
   };
-  if (turn.summit) {
+  if (turn.summit && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     stopSummitPreview();
     summitPreview = setTimeout(() => { summitPreview = undefined; showStats(); }, 3_200);
   }
   showStats();
   renderBanner();
+  if (turn.landslide) sound.play('slide');
+  if (turn.summit) sound.play('summit');
+  if (turn.quetzal) sound.play('bird');
+  try {
+    animateMarker(landscape, turn.camp_before, turn.summit ? 6 : turn.camp);
+    if (turn.landslide) animateLandslide(landscape, turn.camp_before);
+    if (turn.summit) animateSummit(landscape, savedStyle());
+    if (turn.quetzal) animateQuetzal(landscape);
+  } catch { /* A visual effect must not turn a confirmed result into a transaction error. */ }
 }
 
 function confirmFlag(style: number) {
@@ -307,6 +337,7 @@ function confirmFlag(style: number) {
 
 async function checkAction(action: TxAction, error: PendingTxError, shownAt = writesShown) {
   const isLatest = shownAt === writesShown;
+  rolling = action.method === 'play' && !error.restoring;
   setMessage('pending', error.code);
   const result = await recoverAction(error);
   if (result.status === 'UNKNOWN') {
@@ -345,8 +376,15 @@ function runAction(makeAction: (player: string) => TxAction) {
     stopSummitPreview();
     showStats();
     try {
-      const onStep = (step: TxStep) => setMessage(step);
+      const onStep = (step: TxStep) => {
+        if (action.method === 'play' && step === 'confirming' && !rolling) {
+          rolling = true;
+          sound.play('dice');
+        }
+        setMessage(step);
+      };
       if (action.method === 'play') {
+        sound.play('click');
         const { value: turn } = await act(action, onStep);
         writesShown += 1;
         showTurn(turn);

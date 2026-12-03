@@ -37,7 +37,7 @@ main{padding:24px 0}
 .stat-detail{font-size:14px;color:var(--accent);font-weight:600}
 .game{background:#152b2c;border:1px solid #58726b;border-radius:var(--radius);overflow:hidden;box-shadow:0 16px 40px #07141666}
 .scene{position:relative;isolation:isolate;min-width:0;background:#324b50}
-.scene svg{width:100%;height:408px}
+#landscape{width:100%;height:408px;overflow:hidden}
 .banner{position:absolute;top:16px;left:16px;right:16px;z-index:2;display:flex;align-items:center;gap:12px;background:#132a2bef;border:1px solid #65867a;border-radius:12px;padding:12px 16px;min-height:56px;color:#f1f5ee;max-width:720px;box-shadow:0 4px 16px #08191e44}
 .banner .banner-symbol{width:28px;height:28px;flex:none;color:var(--green)}
 .banner strong{font-size:16px;line-height:1.35;display:block}
@@ -91,7 +91,7 @@ main{padding:24px 0}
 .stat-value.camp{font-size:14px}
 .stat-label{font-size:14px}
 .stat-icon{width:20px;height:20px;margin-top:2px}
-.scene svg{height:548px}
+#landscape{height:548px}
 .banner{top:8px;left:8px;right:8px;padding:8px;gap:8px;min-height:56px}
 .banner .banner-symbol{width:24px;height:24px}
 .banner strong{font-size:14px}
@@ -137,7 +137,7 @@ main{padding:16px 0}
 main{padding:16px 0}
 .intro{display:none}
 .brand h1{line-height:1.4}
-.scene svg{height:584px}
+#landscape{height:584px}
 
 .banner{position:static;margin:8px;max-width:none;gap:8px;padding:8px;background:#132a2b}
 .banner .banner-symbol{width:24px;height:24px}
@@ -360,13 +360,14 @@ button.trail {
 .trail:not(:disabled)[data-trail="1"] .trail-arrow { color: var(--ocre-rotulo); }
 .trail:not(:disabled)[data-trail="2"] .trail-arrow { color: var(--tierra); }
 .flag-options label:has(:checked) { border-color: var(--button-focus); }
-#theme { width: 44px; padding: 0; border-radius: 50%; }
-:root:not([data-theme="light"]) #theme:not(:disabled) { --face-end: var(--granito-noche); }
+:is(#theme, #sound) { width: 44px; padding: 0; border-radius: 50%; }
+:root:not([data-theme="light"]) :is(#theme, #sound):not(:disabled) { --face-end: var(--granito-noche); }
 
 .language {
   position: relative;
   isolation: isolate;
   display: inline-flex;
+  gap: 8px;
   border-radius: 999px;
   background: var(--granito-noche);
 }
@@ -380,7 +381,7 @@ button.trail {
   background: var(--ocre-rotulo);
   transition: transform 170ms ease;
 }
-.language:has(#lang-en[aria-pressed="true"])::before { transform: translateX(44px); }
+.language:has(#lang-en[aria-pressed="true"])::before { transform: translateX(52px); }
 .language:has(button:disabled)::before { opacity: 0; }
 .language button { width: 44px; padding: 0; border-radius: inherit; }
 .language button:not(:disabled) {
@@ -432,15 +433,16 @@ button.trail {
 .trail-desktop > span + span { margin-inline-start: .25em; }
 .trail-mobile, .connect-short { display: none; }
 @media (width < 1024px) {
-  .top { display: grid; grid-template-columns: minmax(0, 1fr) 44px 88px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px 96px; align-items: center; }
   .top-actions, .wallet { display: contents; }
   .brand { grid-area: 1 / 1 / 2 / -1; margin-inline-end: 80px; }
-  .network { grid-area: 1 / 3; justify-self: end; }
+  .network { grid-area: 1 / 4; justify-self: end; }
   #connect { grid-area: 2 / 1; padding: 0 4px; }
   #theme { grid-area: 2 / 2; }
-  .language { grid-area: 2 / 3; }
-  .top-actions #refresh { grid-area: 3 / 2 / 4 / -1; }
-  .address { grid-area: 3 / 1; }
+  #sound { grid-area: 2 / 3; }
+  .language { grid-area: 2 / 4; }
+  .top-actions #refresh { grid-area: 3 / 3 / 4 / -1; }
+  .address { grid-area: 3 / 1 / 4 / 3; }
   .connect-full, .trail-desktop { display: none; }
   .connect-short, .trail-mobile { display: block; }
   .trails { --trail-gap: 8px; }
@@ -504,3 +506,23 @@ a { color: var(--accent); }
 @media (max-width: 1023px) { .stats > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .legend + .picker { margin-top: 16px; }
 :root[data-theme="light"] .network { background: #d3dce6; border: 1px solid #b7c3cf; }
+
+/* Swap icons in a fixed-size slot; only the die itself moves. */
+.banner-icons { position: relative; width: 18px; height: 18px; }
+.banner-icons > svg { position: absolute; inset: 0; }
+#die, #die circle { visibility: hidden; }
+#die[data-face]:not([data-face=""]) { visibility: visible; }
+.banner-icons:has(#die[data-face]:not([data-face=""])) > svg:first-child { visibility: hidden; }
+#die:is([data-face="rolling"], [data-face="5"]) :is([data-pip="135"], [data-pip="23456"], [data-pip="456"]),
+#die[data-face="1"] [data-pip="135"],
+#die:is([data-face="2"], [data-face="3"], [data-face="4"], [data-face="6"]) [data-pip="23456"],
+#die[data-face="3"] [data-pip="135"],
+#die:is([data-face="4"], [data-face="6"]) [data-pip="456"],
+#die[data-face="6"] [data-pip="6"] { visibility: visible; }
+#die[data-face="rolling"] { animation: die-tumble 520ms ease-in-out infinite; }
+@keyframes die-tumble {
+  0% { transform: rotate(0) scale(.86); }
+  50% { transform: rotate(165deg) scale(.96); }
+  100% { transform: rotate(360deg) scale(.86); }
+}
+@media (width < 360px) { #connect > svg { display: none; } }

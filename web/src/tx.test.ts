@@ -89,6 +89,8 @@ describe('write controls', () => {
     vi.useFakeTimers();
     vi.stubGlobal('document', {
       documentElement: new Node(), getElementById: node,
+      querySelector: (selector: string) => node(selector.slice(1)),
+      addEventListener() {},
       createElement: (tag: string) => { const element = new Node(); if (tag === 'input') radios.push(element); return element; },
       querySelectorAll: (selector: string) => selector === '[data-trail]' ? [trail, new Node(), new Node()] : [],
     });
