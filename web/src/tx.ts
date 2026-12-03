@@ -1,4 +1,4 @@
-import { BASE_FEE, Contract, SorobanDataBuilder, Transaction, TransactionBuilder, rpc } from '@stellar/stellar-sdk';
+import { BASE_FEE, Contract, Operation, SorobanDataBuilder, Transaction, TransactionBuilder, rpc } from '@stellar/stellar-sdk';
 import type { xdr } from '@stellar/stellar-sdk';
 import type { Client, Turn } from './bindings/src/index.js';
 
@@ -82,40 +82,15 @@ const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 export async function submitAction<A extends TxAction>(action: A, { server, client, sign, onStep }: SubmitOptions):
   Promise<{ value: ActionResult<A>; hash: string }> {
   let hash: string | undefined;
+  const { networkPassphrase: passphrase } = client.options;
   function step(next: TxStep) {
     console.info('[chirripo]', next, hash ?? '');
     onStep?.(next);
   }
-  try {
-    step('preparing');
-    const { method, ...args } = action;
-    const { contractId, networkPassphrase } = client.options;
-    const account = await server.getAccount(action.player).catch((error: unknown) => {
-      if (error instanceof Error && error.message === `Account not found: ${action.player}`) {
-        throw new TxError('unfunded', 'ACCOUNT_NOT_FOUND');
-      }
-      throw new TxError('unconfirmed', 'ACCOUNT_LOOKUP_FAILED');
-    });
-    const raw = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase })
-      .addOperation(new Contract(contractId).call(method, ...client.spec.funcArgsToScVals(method, args)))
-      .setTimeout(120).build();
-    const simulation = await server.simulateTransaction(raw).catch(() => {
-      throw new TxError('simulationFailed', 'RPC_UNAVAILABLE');
-    });
-    if (rpc.Api.isSimulationRestore(simulation)) throw new TxError('restoreRequired', 'RESTORE_REQUIRED');
-    if (rpc.Api.isSimulationError(simulation)) {
-      const issue = classify(simulation.events, simulation.error, 'simulationFailed');
-      throw new TxError(issue, simulationCode(simulation.error));
-    }
-    const data = simulation.transactionData.build();
-    const margin = resourceMargin({ ...data.resources, fee: BigInt(simulation.minResourceFee) });
-    const adjusted = new SorobanDataBuilder(data)
-      .setResources(margin.instructions, margin.diskReadBytes, margin.writeBytes)
-      .setResourceFee(margin.fee.toString()).build();
-    const assembled = rpc.assembleTransaction(raw, simulation).build();
-    const tx = TransactionBuilder.cloneFrom(assembled).setSorobanData(adjusted).build();
+  // Signs with the wallet, submits and waits (bounded) for a final status.
+  async function signSendConfirm(tx: Transaction) {
     step('signature');
-    const signed = TransactionBuilder.fromXDR(await sign(tx.toXDR()), networkPassphrase);
+    const signed = TransactionBuilder.fromXDR(await sign(tx.toXDR()), passphrase);
     const expectedHash = tx.hash();
     const signedHash = signed.hash();
     if (!(signed instanceof Transaction) || !expectedHash.every((byte, i) => byte === signedHash[i])) {
@@ -138,16 +113,62 @@ export async function submitAction<A extends TxAction>(action: A, { server, clie
         const code = resultCode(result.resultXdr);
         throw new TxError(classify(result.diagnosticEventsXdr, code, 'unconfirmed'), code, hash);
       }
-      if (result?.status === rpc.Api.GetTransactionStatus.SUCCESS) {
-        const returned = result.returnValue;
-        if (!returned) throw new TxError('unconfirmed', 'MISSING_RETURN_VALUE', hash);
-        const value = client.spec.funcResToNative(method, returned).unwrap() as ActionResult<A>;
-        console.info('[chirripo]', 'SUCCESS', hash);
-        return { value, hash };
-      }
+      if (result?.status === rpc.Api.GetTransactionStatus.SUCCESS) return result;
       await sleep(Math.min(5_000, Math.max(0, deadline - Date.now())));
     }
     throw new TxError('pending', 'CONFIRMATION_TIMEOUT', hash);
+  }
+  try {
+    step('preparing');
+    const { method, ...args } = action;
+    const { contractId, networkPassphrase } = client.options;
+    const loadAccount = () => server.getAccount(action.player).catch((error: unknown) => {
+      if (error instanceof Error && error.message === `Account not found: ${action.player}`) {
+        throw new TxError('unfunded', 'ACCOUNT_NOT_FOUND');
+      }
+      throw new TxError('unconfirmed', 'ACCOUNT_LOOKUP_FAILED');
+    });
+    const simulate = async () => {
+      const account = await loadAccount();
+      const built = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase })
+        .addOperation(new Contract(contractId).call(method, ...client.spec.funcArgsToScVals(method, args)))
+        .setTimeout(120).build();
+      const result = await server.simulateTransaction(built).catch(() => {
+        throw new TxError('simulationFailed', 'RPC_UNAVAILABLE');
+      });
+      return { raw: built, simulation: result };
+    };
+    let { raw, simulation } = await simulate();
+    if (rpc.Api.isSimulationRestore(simulation)) {
+      // An archived record (for example, after ~30 idle days): restore it with a
+      // wallet-signed RestoreFootprint transaction, then simulate the turn again.
+      console.info('[chirripo]', 'restore');
+      const restoreData = simulation.restorePreamble.transactionData.build();
+      // build() adds the preamble's resource fee to this inclusion fee.
+      const restore = new TransactionBuilder(await loadAccount(), { fee: BASE_FEE, networkPassphrase })
+        .setSorobanData(restoreData).addOperation(Operation.restoreFootprint({})).setTimeout(120).build();
+      await signSendConfirm(restore);
+      hash = undefined;
+      ({ raw, simulation } = await simulate());
+      if (rpc.Api.isSimulationRestore(simulation)) throw new TxError('restoreRequired', 'RESTORE_REQUIRED');
+    }
+    if (rpc.Api.isSimulationError(simulation)) {
+      const issue = classify(simulation.events, simulation.error, 'simulationFailed');
+      throw new TxError(issue, simulationCode(simulation.error));
+    }
+    const data = simulation.transactionData.build();
+    const margin = resourceMargin({ ...data.resources, fee: BigInt(simulation.minResourceFee) });
+    const adjusted = new SorobanDataBuilder(data)
+      .setResources(margin.instructions, margin.diskReadBytes, margin.writeBytes)
+      .setResourceFee(margin.fee.toString()).build();
+    const assembled = rpc.assembleTransaction(raw, simulation).build();
+    const tx = TransactionBuilder.cloneFrom(assembled).setSorobanData(adjusted).build();
+    const result = await signSendConfirm(tx);
+    const returned = result.returnValue;
+    if (!returned) throw new TxError('unconfirmed', 'MISSING_RETURN_VALUE', hash);
+    const value = client.spec.funcResToNative(method, returned).unwrap() as ActionResult<A>;
+    console.info('[chirripo]', 'SUCCESS', hash);
+    return { value, hash: hash as string };
   } catch (error) {
     console.warn('[chirripo]', error instanceof TxError ? error.code : 'ACTION_FAILED', hash ?? '');
     throw error;

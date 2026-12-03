@@ -59,4 +59,34 @@ describe('submitAction', () => {
     expect(poll).toHaveBeenCalledWith(result.hash);
     expect(onStep.mock.calls.flat()).toEqual(['preparing', 'signature', 'sending', 'confirming']);
   });
+
+  it('restores an archived record with a signed RestoreFootprint, then re-simulates and plays', async () => {
+    const keypair = Keypair.random();
+    const player = keypair.publicKey();
+    const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: keypair.xdrPublicKey() }));
+    const data = () => new SorobanDataBuilder().setResources(100, 100, 100).setResourceFee('100').setFootprint([key], []);
+    const server = new rpc.Server(rpcUrl);
+    vi.spyOn(server, 'getAccount').mockImplementation(async () => new Account(player, '9'));
+    const base = { _parsed: true, id: 'test', latestLedger: 1, events: [], minResourceFee: '100', transactionData: data(), result: { auth: [], retval: xdr.ScVal.scvVoid() } };
+    const simulate = vi.spyOn(server, 'simulateTransaction')
+      .mockResolvedValueOnce({ ...base, restorePreamble: { minResourceFee: '200', transactionData: data().setResourceFee('200') } } as rpc.Api.SimulateTransactionResponse)
+      .mockResolvedValueOnce(base as rpc.Api.SimulateTransactionResponse);
+    const send = vi.spyOn(server, 'sendTransaction').mockResolvedValue({ status: 'PENDING', hash: 'unused', latestLedger: 1, latestLedgerCloseTime: 1 });
+    const confirmed = { status: rpc.Api.GetTransactionStatus.SUCCESS, returnValue: xdr.ScVal.scvVoid() };
+    vi.spyOn(server, 'getTransaction').mockResolvedValue(confirmed as rpc.Api.GetTransactionResponse);
+    const signedOps: string[] = [];
+    await submitAction({ method: 'set_flag', player, style: 1 }, {
+      server, client: new Client({ contractId, networkPassphrase, rpcUrl }),
+      sign: async unsigned => {
+        const tx = TransactionBuilder.fromXDR(unsigned, networkPassphrase) as Transaction;
+        signedOps.push(tx.operations[0].type);
+        if (tx.operations[0].type === 'restoreFootprint') expect(tx.fee).toBe('300');
+        tx.sign(keypair);
+        return tx.toXDR();
+      },
+    });
+    expect(signedOps).toEqual(['restoreFootprint', 'invokeHostFunction']);
+    expect(simulate).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
 });
