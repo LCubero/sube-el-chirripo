@@ -36,7 +36,7 @@ describe('write controls', () => {
     disabled = false;
     textContent = '';
     value = '';
-    focus() {}
+    focus = vi.fn();
     prepend(child: Node) { this.children.unshift(child); }
     dataset: Record<string, string> = {};
     parentElement = { title: '' };
@@ -260,8 +260,40 @@ describe('write controls', () => {
       expect(node('camp').textContent).toBe('Cumbre del Chirripó');
       expect(renderMountain.mock.lastCall?.[0]).toBe(12);
       node('next-climb').fire();
+      node('panel-summit').fire('close');
+      expect(node('hand').focus).toHaveBeenCalledOnce();
+      expect(node('intro').hidden).toBe(true);
       expect(node('camp').textContent).toBe('San Gerardo');
       expect(renderMountain.mock.lastCall?.[0]).toBe(0);
+    }));
+
+  it('returns to connected Inicio when the summit is dismissed', () =>
+    withWriteControls(async ({ node, trail, stats, getStats, act, flush }) => {
+      getStats.mockResolvedValue({ ...stats, camp: 11, expires_ledger: 720 });
+      node('refresh').fire();
+      await flush();
+      act.mockResolvedValueOnce({ value: { camp: 12, camp_before: 11, card: 0, summit: true,
+        best: 6, expires_ledger: 0, flags: 1, hand: [0, 1, 3], landslide: false,
+        quetzal: false, shiny: false, quetzals: 0, rested: false, roll: 6, turns: 6 } });
+      getStats.mockResolvedValue({ ...stats, rev: stats.rev + 1n, flags: 1 });
+      trail.fire();
+      node('play-card').fire();
+      await flush();
+      const summit = node('panel-summit');
+      expect(summit.open).toBe(true);
+      expect(node('new-record').hidden).toBe(false);
+      expect(node('summit-birds').hidden).toBe(true);
+      expect(node('summit-shinies').hidden).toBe(true);
+      expect(node('intro').hidden).toBe(true);
+      summit.close();
+      summit.fire('close');
+      expect(node('intro').hidden).toBe(false);
+      expect(node('intro-title').focus).toHaveBeenCalledOnce();
+      expect(node('intro-play').hidden).toBe(false);
+      expect(node('logout').hidden).toBe(false);
+      node('intro-play').fire();
+      expect(node('intro').hidden).toBe(true);
+      expect(node('step-count').textContent).toBe('Paso 0 de 12');
     }));
 
   it('updates the stats panel average and announces a locally expired climb once', () =>

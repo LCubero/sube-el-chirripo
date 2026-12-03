@@ -342,6 +342,7 @@ function renderBanner() {
 function syncControls() {
   introConnect.hidden = Boolean(player);
   introPlay.hidden = !player;
+  el('expedition-connect-note').hidden = Boolean(player);
   introConnect.disabled = connect.disabled = refresh.disabled = recheck.disabled = pending;
   el('recovery-warning').hidden = !uncertain;
   if (uncertain) explorer.href = 'https://stellar.expert/explorer/testnet/tx/' + encodeURIComponent(uncertain.error.hash);
@@ -463,6 +464,8 @@ function showBoard() {
     const row = document.createElement('tr');
     row.insertCell().textContent = String(index + 1);
     const climber = row.insertCell();
+    const identity = document.createElement('div');
+    identity.className = 'leader-identity';
     const address = document.createElement('span');
     address.textContent = shorten(entry.player);
     climber.append(flagIcon(entry.flag_style));
@@ -470,9 +473,11 @@ function showBoard() {
       const nick = document.createElement('strong');
       nick.className = 'leader-nick';
       nick.textContent = entry.nick;
-      climber.append(nick);
+      nick.title = entry.nick;
+      identity.append(nick);
     }
-    climber.append(address);
+    identity.append(address);
+    climber.append(identity);
     if (entry.player === player) {
       row.classList.add('current-player');
       const you = document.createElement('strong');
@@ -514,6 +519,7 @@ async function refreshData(address: string | null, ticket: number) {
     if (message === 'abandoned') {
       expiryNotice = awaitingFallCount = false;
     } else if (previous && stats.falls > previous.falls) {
+      if (stats.expires_ledger) climbStart = undefined;
       if (!awaitingFallCount) expiryNotice = true;
       awaitingFallCount = false;
     } else if (previous?.expires_ledger && !stats.expires_ledger && !stats.turns &&
@@ -610,14 +616,20 @@ refresh.addEventListener('click', () => void busy(async () => {
 function renderSummit() {
   if (!summitSummary) return;
   const { turn, record, birds, shinies } = summitSummary;
-  el('summit-turns').textContent = t('turnsCount', turn.turns);
-  el('summit-best').textContent = t('turnsCount', turn.best);
+  el('summit-turns').textContent = t('summitTurns', t('turnsCount', turn.turns));
   el('summit-flag').replaceChildren(flagIcon(savedStyle()));
-  el('summit-flag-number').textContent = '#' + turn.flags;
-  el('summit-birds').textContent = birds === undefined ? t('empty') : String(birds);
-  el('summit-shinies').textContent = shinies === undefined ? t('empty') : String(shinies);
+  el('summit-flag-number').textContent = t('summitFlagReward', turn.flags);
+  const regular = birds === undefined || shinies === undefined ? 0 : birds - shinies;
+  for (const [id, count, singular, plural] of [
+    ['summit-birds', regular, 'summitBird', 'summitBirds'],
+    ['summit-shinies', shinies ?? 0, 'summitShiny', 'summitShinies'],
+  ] as const) {
+    const reward = el(id);
+    reward.hidden = count <= 0;
+    reward.textContent = count > 0 ? t(count === 1 ? singular : plural, count) : '';
+  }
   el('new-record').hidden = !record;
-  el('summit-sighting').hidden = !turn.quetzal;
+  el('summit-sighting').hidden = birds !== undefined || !turn.quetzal;
   el('summit-sighting').classList.toggle('shiny', turn.shiny);
   el('summit-sighting').textContent = t(turn.shiny ? 'shinySighting' : 'sighting');
   el('unknown-sightings').hidden = birds !== undefined;
@@ -628,12 +640,14 @@ function showTurn(turn: Turn, expected: bigint) {
   confirmedPlayRev = expected + 1n;
   const previous = lastStats?.rev === expected ? lastStats : undefined;
   const shinies = (lastStats?.shinies ?? 0) + Number(turn.shiny);
-  if (!previous || turn.quetzals !== previous.quetzals + Number(turn.quetzal)) climbStart = undefined;
+  if (!previous || previous.camp !== turn.camp_before ||
+      turn.quetzals !== previous.quetzals + Number(turn.quetzal)) climbStart = undefined;
   if (turn.summit) {
     summitSummary = { turn, record: Boolean(previous && (!previous.best || turn.best < previous.best)),
       birds: climbStart && turn.quetzals - climbStart.birds, shinies: climbStart && shinies - climbStart.shinies };
-    el<HTMLDialogElement>('panel-summit').showModal();
+    summitAction = undefined;
     renderSummit();
+    summitPanel.showModal();
   }
   rolling = false;
   outcome = turn;
@@ -806,14 +820,26 @@ el('confirm-abandon').addEventListener('click', () => {
   void runAction(player => ({ method: 'abandon', player }));
 });
 const summitPanel = el<HTMLDialogElement>('panel-summit');
-summitPanel.addEventListener('close', showStats);
+let summitAction: 'game' | 'ranking' | undefined;
+summitPanel.addEventListener('close', () => {
+  if (summitPanel.open) return;
+  showStats();
+  if (!summitAction) {
+    setMessage('choose');
+    showScreen('home');
+    el('intro-title').focus();
+  }
+});
 el('next-climb').addEventListener('click', () => {
+  summitAction = 'game';
   summitPanel.close();
+  showScreen('game');
   setMessage('choose');
   showStats();
   handDock.focus();
 });
 el('summit-ranking').addEventListener('click', () => {
+  summitAction = 'ranking';
   summitPanel.close();
   rankingOrigin = undefined;
   showScreen('ranking');

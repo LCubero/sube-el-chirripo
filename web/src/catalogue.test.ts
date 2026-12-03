@@ -32,6 +32,6 @@ it.each(['es', 'en'] as const)('describes all deck entries in %s', language => {
 it('explains the active hand modifiers without changing the frequency', () => {
   const card = detailCopy(2, true, 2);
   expect(card.gain).toBe('Botas: +4 pasos');
-  expect(card.risk).toBe('Riesgo de derrumbe 0 % (Guía)');
+  expect(card.risk).toBe('Riesgo de derrumbe 0\u00a0% (Guía)');
   expect(card.frequency).toContain('26 %');
 });

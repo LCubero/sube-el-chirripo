@@ -526,7 +526,9 @@ button.trail > span:not(.trail-art) { display: grid; grid-template-rows: auto mi
 .expedition-screen .leaderboard th:nth-child(2) { width: 34%; }
 .leaderboard tr:first-child td { border-bottom-color: var(--paint-gold); }
 .leaderboard .current-player td { border-bottom-color: var(--paint-aqua); }
-.leader-nick { display: block; font-family: var(--paint-display-font); }
+.leader-identity { overflow: hidden; }
+.leader-identity > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leader-nick { font-family: var(--paint-display-font); }
 .passport img { width: 92px; height: 92px; margin-bottom: 12px;
   border: 2px solid var(--paint-gold); border-radius: 50%; }
 .passport .nick-form { display: grid; gap: 8px; }
@@ -581,8 +583,12 @@ button.trail > span:not(.trail-art) { display: grid; grid-template-rows: auto mi
 .summit-flag { position: relative; justify-self: center; }
 .summit-flag .flag-icon { display: block; width: 92px; height: 72px; }
 .summit-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 4; }
-.summit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-#new-record { color: var(--accent); font-weight: 800; }
+.summit-actions,.summit-rewards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.summit-actions button { padding-inline: 12px; font: 700 16px var(--paint-display-font); }
+#next-climb:not(:disabled) { background: var(--paint-aqua); color: var(--paint-text-plate); border-color: currentColor; box-shadow: none; }
+.summit-rewards { margin: 0; padding: 12px 0; list-style: none; border-block: 1px solid var(--paint-edge); }
+.summit-rewards li { padding-inline: 8px; color: var(--paint-gold); font-weight: 750; }
+#new-record { color: var(--paint-gold); font-weight: 800; }
 @media (max-width: 600px) {
   .banner { min-height: 94px; }
 }
@@ -613,6 +619,14 @@ dialog::backdrop { background: #13181ab8; }
   gap: 12px; padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .panel-head h2 { font-size: 20px; }
 .sheet { display: grid; gap: 12px; padding: 16px; }
+dialog:where(#panel-summit) { color: var(--paint-text); background: var(--paint-text-plate);
+  border-color: var(--paint-gold); box-shadow: var(--paint-plate-shadow); }
+.summit-head { justify-content: end; background: var(--paint-text-plate); border: 0; padding-bottom: 4px; }
+.summit-sheet { text-align: center; padding-top: 4px; }
+.summit-sheet p { margin: 0; }
+.summit-sheet .eyebrow { color: var(--paint-gold); }
+.summit-laurel { width: 54px; height: 54px; object-fit: cover; border-radius: 50%; justify-self: center; }
+#title-summit { margin: 0; color: inherit; font: 700 clamp(31px, 5vw, 46px)/1 var(--paint-display-font); }
 .panel-title { display: flex; gap: 8px; align-items: center; }
 .panel-icon { width: 20px; height: 20px; flex: none; color: var(--accent); }
 .preferences { display: grid; }
@@ -647,7 +661,6 @@ dialog::backdrop { background: #13181ab8; }
 .nick-fields input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nick-fields input[aria-invalid="true"] { border-color: var(--danger); }
 #nick-hint { min-height: 2.5em; }
-.leader-nick { display: block; }
 .player-stats dd { font-size: 20px; font-weight: 800; color: var(--accent); }
 @media (width < 1024px) {
   .stat-icon { display: none; }

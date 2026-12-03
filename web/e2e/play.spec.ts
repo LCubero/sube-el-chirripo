@@ -255,11 +255,16 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
         reached = await play(index);
       }
       expect(reached, 'reach a summit in no more than 40 card plays').toBe(true);
-      const summit = page.getByRole('dialog', { name: '¡Llegaste a la cumbre!' });
+      const summit = page.getByRole('dialog', { name: '¡Cumbre alcanzada!' });
       await expect(summit).toBeVisible();
-      await summit.getByRole('button', { name: 'Siguiente subida' }).click();
+      await expect(summit.getByRole('button', { name: 'Siguiente subida' })).toBeVisible();
+      await summit.locator('[data-close]').click();
       await expect(summit).toBeHidden();
-      await expect(page.locator('#hand')).toBeFocused();
+      await expect(page.locator('#intro')).toBeVisible();
+      await expect(page.locator('#logout')).toBeVisible();
+      const resume = page.getByRole('button', { name: 'Ir a la subida' });
+      await expect(page.locator('#intro-title')).toBeFocused();
+      await resume.click();
       await expect(page.locator('#step-count')).toHaveText('Paso 0 de 12');
       await controls(true);
       expect(await cards.evaluateAll(nodes => nodes.map(node => Number(node.getAttribute('data-card'))))).toEqual((await readClimb()).hand);
