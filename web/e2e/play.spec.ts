@@ -161,6 +161,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const rests = await numericStat('stat-rests');
       const flags = await numericStat('stat-flags');
       await close();
+      await expect(page.locator('#hand [data-card="3"]')).toContainText('+1 turno');
       await play(3);
       let reached = false;
       let played = 1;
@@ -173,6 +174,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       expect(await numericStat('stat-turns_total')).toBe(initial + played);
       expect(await numericStat('stat-rests')).toBe(rests + 1);
       expect(await numericStat('stat-flags')).toBe(flags + 1);
+      await expect(page.locator('#stat-best')).toHaveText(/^\d+ turnos$/);
       await close();
       await open('ranking');
       const row = page.locator('#board-rows tr').filter({ hasText: shortAddress });

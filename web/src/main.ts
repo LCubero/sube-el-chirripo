@@ -106,8 +106,9 @@ function updateCopy() {
   el('rule-rows').replaceChildren(...rules.map(([name, gain, odds, effect], index) => {
     const button = buttons[index];
     button.querySelector('.trail-name')!.textContent = name;
-    const full = [t(index === 0 ? 'oneLevel' : 'levels', gain), index === 3 ? odds : t('cardRisk', odds), effect];
-    const compact = index === 3 ? [gain, t('noRiskShort'), t('restEffectShort')]
+    const full = index === 3 ? [t('restTurn'), odds, effect]
+      : [t(index === 0 ? 'oneLevel' : 'levels', gain), t('cardRisk', odds), effect];
+    const compact = index === 3 ? [t('restTurn'), t('noRiskShort'), t('restEffectShort')]
       : [gain, odds, ...(trails[index].descends ? [t('down')] : [])];
     button.setAttribute('aria-label', [name, ...full].join(' · '));
     const lines = (className: string, values: string[]) => {
@@ -203,7 +204,8 @@ function showStats() {
   }
   for (const key of ['flags', 'best', 'turns_total', 'landslides', 'rests', 'falls', 'quetzals'] as const) {
     const value = stats?.[key];
-    el('stat-' + key).textContent = value == null || (key === 'best' && !value) ? t('empty') : String(value);
+    el('stat-' + key).textContent = value == null || (key === 'best' && !value) ? t('empty')
+      : key === 'best' ? t('turnsCount', String(value)) : String(value);
   }
   el('stat-average').textContent = stats ? averageTurns(stats.turns_total, stats.flags) : t('empty');
   renderMountain(campIndex, savedStyle(), altitude,
