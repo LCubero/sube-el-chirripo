@@ -1,6 +1,5 @@
 import { preference, remember } from './i18n.ts';
-
-type Cue = 'click' | 'dice' | 'slide' | 'summit' | 'bird';
+import type { Cue } from './cards.ts';
 const key = 'chirripo-sound';
 
 export function createSound() {
@@ -55,6 +54,19 @@ export function createSound() {
         if (cue === 'dice') [0, .09, .2, .33].forEach((delay, i) => note(420 + i * 35, delay, .045, .32, 230));
         if (cue === 'summit') [392, 494, 587].forEach((hz, i) => note(hz, i * .045, .43, .22));
         if (cue === 'bird') { note(1140, 0, .14, .35, 1570); note(1440, .17, .19, .32, 950); }
+        // Footsteps going up: two short rising taps.
+        if (cue === 'step') [0, .11].forEach((delay, i) => note(330 + i * 110, delay, .09, .3, 420 + i * 120));
+        // Camp: a soft, low settling tone.
+        if (cue === 'rest') { note(262, 0, .32, .2, 220); note(330, .08, .3, .14, 262); }
+        // Bonus card: a quick bright sparkle.
+        if (cue === 'bonus') [784, 988, 1319].forEach((hz, i) => note(hz, i * .06, .16, .2));
+        if (cue === 'shiny') {
+          note(1140, 0, .14, .35, 1570); note(1440, .17, .19, .32, 950);
+          [1568, 1976, 2349, 3136].forEach((hz, i) => note(hz, .4 + i * .06, .2, .16));
+        }
+        // Abandon: a slow descending pair.
+        if (cue === 'abandon') { note(392, 0, .2, .22, 330); note(294, .2, .32, .2, 220); }
+        if (cue === 'error') note(180, 0, .22, .3, 140);
         if (cue === 'slide') {
           const noise = context.createBuffer(1, Math.floor(context.sampleRate * .4), context.sampleRate);
           const samples = noise.getChannelData(0);

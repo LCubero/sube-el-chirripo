@@ -39,6 +39,15 @@ export function averageTurns(turns: bigint, flags: number) {
   return tenths % 10n ? whole + (locale === 'es' ? ',' : '.') + tenths % 10n : whole;
 }
 
+export type Cue = 'click' | 'dice' | 'step' | 'slide' | 'rest' | 'bonus' | 'summit' | 'bird' | 'shiny' | 'abandon' | 'error';
+
+/** Sounds for one confirmed play: the result first, then a quetzal sighting. */
+export function turnCues(turn: Turn): Cue[] {
+  const result: Cue = turn.summit ? 'summit' : turn.landslide ? 'slide' : turn.card === 3 ? 'rest'
+    : isTrail(turn.card) ? 'step' : 'bonus';
+  return turn.quetzal ? [result, turn.shiny ? 'shiny' : 'bird'] : [result];
+}
+
 export function describeTurn(turn: Turn) {
   if (!isTrail(turn.card)) return t(special[turn.card - trails.length][4]);
   if (turn.summit) return t('roll', turn.roll, t('summit', turn.turns, turn.flags, turn.best));

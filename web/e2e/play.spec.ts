@@ -287,6 +287,12 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await expect(page.locator('#panel-card')).toBeVisible();
       await close();
       await expect(info).toBeFocused();
+      // S55: a click inside the details keeps them open; a click outside closes them.
+      await info.click();
+      await page.locator('#card-description').click();
+      await expect(page.locator('#panel-card')).toBeVisible();
+      await page.mouse.click(4, 4);
+      await expect(page.locator('#panel-card')).toBeHidden();
       expect(submissions.attempted).toBe(beforeInfo);
       await play(await preferred());
       await expect(abandon).toBeEnabled();
@@ -362,6 +368,27 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await page.locator('#refresh').click();
       await controls(true);
     });
+    await step('05b-left-panel', async () => {
+      // S58: the hand keeps the same centre when the stats move to the left rail.
+      const centre = async () => {
+        const box = (await page.locator('.dock').boundingBox())!;
+        const hand = (await page.locator('#hand').boundingBox())!;
+        return [box.x + box.width / 2, hand.x + hand.width / 2];
+      };
+      const top = await centre();
+      await open('options');
+      await page.locator('#panel-left').click();
+      await close();
+      const left = await centre();
+      const stats = (await page.locator('.stats').boundingBox())!;
+      const dock = (await page.locator('.dock').boundingBox())!;
+      expect(Math.abs(left[0] - top[0]), 'dock centre shift').toBeLessThanOrEqual(1);
+      expect(Math.abs(left[1] - top[1]), 'hand centre shift').toBeLessThanOrEqual(1);
+      expect(dock.x, 'dock must not cover the left rail').toBeGreaterThanOrEqual(stats.x + stats.width);
+      await open('options');
+      await page.locator('#panel-top').click();
+      await close();
+    });
     await step('06-mobile', async () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await open('options');
@@ -370,6 +397,15 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await play(await preferred());
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, 'horizontal overflow in CSS pixels').toBeLessThanOrEqual(0);
+      // S57: a visible way out in the header disconnects without opening the wallet panel.
+      const logout = page.locator('#logout');
+      await expect(logout).toBeVisible();
+      await expect(logout).toHaveAccessibleName('Desconectar');
+      const beforeLogout = submissions.attempted;
+      await logout.click();
+      await expect(intro).toBeVisible();
+      await expect(logout).toBeHidden();
+      expect(submissions.attempted).toBe(beforeLogout);
     });
   } finally {
     console.log(`E2E: ${((Date.now() - started) / 1000).toFixed(1)} s; ${submissions.attempted} submissions, ${submissions.confirmed} confirmations`);

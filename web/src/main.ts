@@ -1,4 +1,4 @@
-import { averageTurns, cardCopy, describeTurn, isPlayable, isTrail, riskPercent } from './cards.ts';
+import { averageTurns, cardCopy, describeTurn, isPlayable, isTrail, riskPercent, turnCues } from './cards.ts';
 import './style.css';
 import { campAtStep, SUMMIT_STEP, validateNick } from './route.ts';
 import type { Turn } from './bindings/src/index.js';
@@ -33,6 +33,7 @@ document.addEventListener('click', event => {
 const connect = el<HTMLButtonElement>('connect');
 const intro = el('intro');
 const introConnect = el<HTMLButtonElement>('intro-connect');
+const logout = el<HTMLButtonElement>('logout');
 const game = document.querySelector<HTMLElement>('.game')!;
 setupIntroCarousel(el('intro-carousel'));
 const refresh = el<HTMLButtonElement>('refresh');
@@ -254,7 +255,9 @@ function syncControls() {
   connect.setAttribute('aria-label', connectLabel);
   connect.querySelector('.connect-full')!.textContent = connectLabel;
   connect.querySelector('.connect-short')!.textContent = t(player ? 'disconnect' : 'connectShort');
-  el('address').hidden = refresh.hidden = !player;
+  el('address').hidden = refresh.hidden = logout.hidden = !player;
+  logout.disabled = pending;
+  logout.title = t('disconnect');
   el('address').classList.toggle('wrong', Boolean(player && !testnet));
   el('address').textContent = player ? shorten(player) : '';
   renderHand();
@@ -459,9 +462,10 @@ async function toggleWallet(origin: HTMLButtonElement) {
       setMessage(error instanceof WalletError ? error.key : 'walletFailed');
     }
   });
-  if (fromIntro && !player && document.activeElement === document.body) introConnect.focus();
+  if ((fromIntro || origin === logout) && !player && document.activeElement === document.body) introConnect.focus();
 }
 connect.addEventListener('click', () => void toggleWallet(connect));
+logout.addEventListener('click', () => { if (player) void toggleWallet(logout); });
 introConnect.addEventListener('click', () => void toggleWallet(introConnect));
 
 refresh.addEventListener('click', () => void busy(async () => {
@@ -528,9 +532,7 @@ function showTurn(turn: Turn, expected: bigint) {
   showStats();
   renderBanner();
   syncControls();
-  if (turn.landslide) sound.play('slide');
-  if (turn.summit) sound.play('summit');
-  if (turn.quetzal) sound.play('bird');
+  turnCues(turn).forEach((cue, i) => i ? setTimeout(() => sound.play(cue), 450) : sound.play(cue));
   try {
     if (!turn.summit) animateMarker(landscape, turn.camp_before, turn.camp);
     if (turn.landslide) animateLandslide(landscape, turn.camp_before);
@@ -632,6 +634,7 @@ function runAction(makeAction: (player: string) => TxAction) {
           friendbot.hidden = false;
         }
         setMessage(error.key, error.code);
+        sound.play('error');
         if (error.key === 'staleTurn' || error.key === 'cardNotInHand') {
           handVerified = false;
           climbStart = undefined;
@@ -655,6 +658,7 @@ function confirmAbandon() {
   climbStart = undefined;
   expiryNotice = awaitingFallCount = false;
   setMessage('abandoned');
+  sound.play('abandon');
 }
 el('confirm-abandon').addEventListener('click', () => {
   if (el<HTMLButtonElement>('confirm-abandon').disabled) return;
@@ -720,6 +724,13 @@ for (const panel of document.querySelectorAll<HTMLDialogElement>('dialog')) {
     panel.showModal();
   });
   close.addEventListener('click', () => panel.close());
+  // A click on the backdrop lands on the dialog itself, outside its box: close like ×.
+  panel.addEventListener('click', event => {
+    if (event.target !== panel) return;
+    const box = panel.getBoundingClientRect();
+    const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    if (!inside) panel.close();
+  });
   panel.addEventListener('close', () => {
     // Native modal close restores focus synchronously. Only supply a fallback
     // when nothing took focus; a queued close event must not steal it back.
