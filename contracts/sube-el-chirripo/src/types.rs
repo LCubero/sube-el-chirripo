@@ -8,17 +8,21 @@ pub struct Climb {
     pub camp: u32,
     /// Last ledger where this climb is still valid (the game rule, not the TTL).
     pub expires_ledger: u32,
-    /// Turns played on this climb, including landslides.
+    /// Turns played on this climb, including landslides and rests.
     pub turns: u32,
+    pub hand: (u32, u32),
 }
 
 /// Result of one turn, returned by `play`.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Turn {
-    /// Trail the player picked (0, 1 or 2).
-    pub trail: u32,
-    /// One six-sided die roll (1 through 6).
+    /// Trail card (0 through 2) or Acampar (3).
+    pub card: u32,
+    pub rested: bool,
+    /// Next hand (the starting hand on a summit).
+    pub hand: (u32, u32),
+    /// One six-sided die roll (1 through 6), or 0 when resting.
     pub roll: u32,
     pub landslide: bool,
     pub camp_before: u32,
@@ -45,6 +49,10 @@ pub struct PlayerStats {
     pub best: u32,
     pub quetzals: u32,
     pub flag_style: u32,
+    pub turns_total: u64,
+    pub landslides: u64,
+    pub rests: u64,
+    pub falls: u64,
 }
 
 #[contracttype]

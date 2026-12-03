@@ -6,7 +6,8 @@ use soroban_sdk::{contractevent, Address};
 pub struct TurnPlayed {
     #[topic]
     pub player: Address,
-    pub trail: u32,
+    pub card: u32,
+    pub rested: bool,
     pub roll: u32,
     pub landslide: bool,
     pub camp: u32,

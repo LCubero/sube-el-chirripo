@@ -2,7 +2,7 @@
 //!
 //! | Data            | Storage    | Why                                                   |
 //! |-----------------|------------|-------------------------------------------------------|
-//! | Climb(player)   | temporary  | Only matters during a session; nobody needs it later. |
+//! | Climb(player)   | temporary  | Session state, plus one window to count a fall.       |
 //! | Player(player)  | persistent | Long-lived player stats and flag style.              |
 //! | Totals          | instance   | Shared turns and summits.                            |
 //! | Leaderboard     | instance   | Bounded top-10 summit records.                       |
@@ -20,14 +20,19 @@
 
 use soroban_sdk::{contracttype, Address, Env, Vec};
 
-use crate::types::{Climb, LeaderRow, PlayerStats, Totals};
+use crate::{
+    types::{Climb, LeaderRow, PlayerStats, Totals},
+    STARTING_HAND,
+};
 
 /// About one day of ledgers (~5 s per ledger).
 pub const DAY_IN_LEDGERS: u32 = 17_280;
 
-/// A climb stays valid for ~1 hour after the last turn. It matches the Testnet
-/// minimum temporary TTL, so the entry lives as long as the rule needs and no more.
+/// A climb stays valid for ~1 hour after the last turn.
 pub const CLIMB_WINDOW: u32 = 720;
+// Keep an expired climb readable for one more window so the next play can
+// count its fall before restarting it. Once the network deletes it, it is gone.
+const CLIMB_TTL: u32 = 2 * CLIMB_WINDOW;
 
 /// Long-lived data is extended to ~30 days, at most once a day (when < 29 days remain).
 pub const LONG_TTL_THRESHOLD: u32 = 29 * DAY_IN_LEDGERS;
@@ -43,20 +48,24 @@ pub enum DataKey {
 }
 
 /// The player's climb if it is still valid; otherwise a fresh climb at camp 0.
-pub fn live_climb(env: &Env, player: &Address) -> Climb {
+pub fn live_climb(env: &Env, player: &Address) -> (Climb, bool) {
     let key = DataKey::Climb(player.clone());
     match env.storage().temporary().get::<_, Climb>(&key) {
-        Some(climb) if env.ledger().sequence() <= climb.expires_ledger => climb,
-        _ => Climb {
-            camp: 0,
-            expires_ledger: 0,
-            turns: 0,
-        },
+        Some(climb) if env.ledger().sequence() <= climb.expires_ledger => (climb, false),
+        stored => (
+            Climb {
+                camp: 0,
+                expires_ledger: 0,
+                turns: 0,
+                hand: STARTING_HAND,
+            },
+            stored.is_some(),
+        ),
     }
 }
 
 /// Saves the climb with a new window and makes its TTL cover that window.
-pub fn save_climb(env: &Env, player: &Address, camp: u32, turns: u32) -> u32 {
+pub fn save_climb(env: &Env, player: &Address, camp: u32, turns: u32, hand: (u32, u32)) -> u32 {
     let key = DataKey::Climb(player.clone());
     let expires_ledger = env.ledger().sequence() + CLIMB_WINDOW;
     env.storage().temporary().set(
@@ -65,11 +74,12 @@ pub fn save_climb(env: &Env, player: &Address, camp: u32, turns: u32) -> u32 {
             camp,
             expires_ledger,
             turns,
+            hand,
         },
     );
     env.storage()
         .temporary()
-        .extend_ttl(&key, CLIMB_WINDOW, CLIMB_WINDOW);
+        .extend_ttl(&key, CLIMB_TTL, CLIMB_TTL);
     expires_ledger
 }
 

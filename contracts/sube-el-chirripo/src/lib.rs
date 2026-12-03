@@ -1,6 +1,6 @@
 #![no_std]
 //! Sube el Chirripó: climb from San Gerardo (camp 0) to the summit (camp 6).
-//! Each turn the player picks one of three trails with different gains and risks.
+//! Each turn the player plays one of two dealt trail cards or camps.
 
 mod errors;
 mod events;
@@ -21,6 +21,8 @@ const FLAG_STYLES: u32 = 6;
 
 /// Number of trails to pick from (0, 1, 2).
 pub const TRAILS: u32 = 3;
+pub const CAMP_CARD: u32 = TRAILS;
+pub const STARTING_HAND: (u32, u32) = (0, 1);
 /// Camp 6 is the summit (3821 m).
 pub const SUMMIT_CAMP: u32 = 6;
 
@@ -32,29 +34,41 @@ pub struct SubeElChirripo;
 
 #[contractimpl]
 impl SubeElChirripo {
-    /// Plays one turn on `trail` (0, 1 or 2).
-    pub fn play(env: Env, player: Address, trail: u32) -> Result<Turn, Error> {
+    /// Plays a card from the current hand, or Acampar.
+    pub fn play(env: Env, player: Address, card: u32) -> Result<Turn, Error> {
         player.require_auth();
-        let &(gain, threshold, penalty) =
-            TRAIL_RULES.get(trail as usize).ok_or(Error::InvalidTrail)?;
+        if card > CAMP_CARD {
+            return Err(Error::InvalidTrail);
+        }
 
-        let climb = storage::live_climb(&env, &player);
+        let (climb, fell) = storage::live_climb(&env, &player);
+        let rested = card == CAMP_CARD;
+        if !rested && card != climb.hand.0 && card != climb.hand.1 {
+            return Err(Error::CardNotInHand);
+        }
         let camp_before = climb.camp;
         let turns = climb.turns + 1;
 
-        // Fine for a game with no stakes; never for secrets or money.
-        let roll = env.prng().gen_range::<u64>(1..=6) as u32;
-        let landslide = roll <= threshold;
-        let quetzal = !landslide && env.prng().gen_range::<u64>(1..=20) == 1;
-        let camp = if landslide {
-            camp_before.saturating_sub(penalty)
+        let (roll, landslide, quetzal, camp) = if rested {
+            (0, false, false, camp_before)
         } else {
-            (camp_before + gain).min(SUMMIT_CAMP)
+            let (gain, threshold, penalty) = TRAIL_RULES[card as usize];
+            // Fine for a game with no stakes; never for secrets or money.
+            let roll = env.prng().gen_range::<u64>(1..=6) as u32;
+            let landslide = roll <= threshold;
+            let quetzal = !landslide && env.prng().gen_range::<u64>(1..=20) == 1;
+            let camp = if landslide {
+                camp_before.saturating_sub(penalty)
+            } else {
+                (camp_before + gain).min(SUMMIT_CAMP)
+            };
+            (roll, landslide, quetzal, camp)
         };
 
         TurnPlayed {
             player: player.clone(),
-            trail,
+            card,
+            rested,
             roll,
             landslide,
             camp,
@@ -66,10 +80,14 @@ impl SubeElChirripo {
         let mut totals = storage::totals(&env);
         let mut rows = storage::leaderboard(&env);
         stats.quetzals += u32::from(quetzal);
+        stats.turns_total += 1;
+        stats.landslides += u64::from(landslide);
+        stats.rests += u64::from(rested);
+        stats.falls += u64::from(fell);
         totals.turns += 1;
 
         let summit = camp == SUMMIT_CAMP;
-        let expires_ledger = if summit {
+        let (expires_ledger, hand) = if summit {
             storage::clear_climb(&env, &player);
             totals.summits += 1;
             stats.flags += 1;
@@ -95,7 +113,7 @@ impl SubeElChirripo {
                 best: stats.best,
             }
             .publish(&env);
-            0
+            (0, STARTING_HAND)
         } else {
             // A ranked player's row mirrors their record, so a quetzal found
             // between summits shows up (and breaks ties) right away.
@@ -111,7 +129,8 @@ impl SubeElChirripo {
                     },
                 );
             }
-            storage::save_climb(&env, &player, camp, turns)
+            let hand = deal_hand(&env);
+            (storage::save_climb(&env, &player, camp, turns, hand), hand)
         };
 
         // Keep these writes outside the summit branch for a stable footprint.
@@ -121,7 +140,9 @@ impl SubeElChirripo {
         storage::touch_instance(&env);
 
         Ok(Turn {
-            trail,
+            card,
+            rested,
+            hand,
             roll,
             landslide,
             camp_before,
@@ -138,7 +159,7 @@ impl SubeElChirripo {
 
     /// The player's current climb (camp 0 if none or expired).
     pub fn climb(env: Env, player: Address) -> Climb {
-        storage::live_climb(&env, &player)
+        storage::live_climb(&env, &player).0
     }
 
     /// The player's record (all zeros if none).
@@ -177,6 +198,15 @@ impl SubeElChirripo {
         storage::touch_instance(&env);
         FlagSet { player, style }.publish(&env);
         Ok(())
+    }
+}
+
+fn deal_hand(env: &Env) -> (u32, u32) {
+    // Uniformly choose the one trail to leave out; the other two stay sorted.
+    match env.prng().gen_range::<u64>(0..=2) {
+        0 => (1, 2),
+        1 => (0, 2),
+        _ => STARTING_HAND,
     }
 }
 
