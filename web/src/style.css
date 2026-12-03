@@ -2,11 +2,7 @@
 
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 75% 0,#29413f 0,transparent 48%),var(--bg);color:var(--ink);min-width:0;line-height:1.5}
-button{font:inherit;cursor:pointer;min-height:44px;color:inherit;border:1px solid var(--line);border-radius:12px;background:#203a39;transition:background .16s,border-color .16s,transform .16s}
-button:hover:not(:disabled){background:#305049;border-color:#a9e2bd}
-button:active:not(:disabled){transform:translateY(1px)}
-button:focus-visible{outline:3px solid #ffd69f;outline-offset:3px}
-button:disabled{cursor:not-allowed;color:#c3d2cc;background:#26373a;border-color:#617573;opacity:1}
+button{font:inherit}
 svg{display:block}
 h1,h2,p{margin:0}
 button,small,.small{font-size:14px}
@@ -22,8 +18,6 @@ button svg{flex-shrink:0}
 .network{padding:2px 6px;border-radius:3px;background:var(--hover);color:var(--ink);font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}
 .wallet{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .wallet button{padding:8px 16px;font-weight:700}
-.wallet .connect{background:var(--accent);color:#25291f;border-color:var(--accent)}
-.wallet .connect:hover{background:#ffe0af;color:#25291f}
 .address{font-size:14px;display:flex;align-items:center;gap:8px;padding:8px 4px;color:var(--green);font-weight:650;white-space:nowrap}
 .address::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .address.wrong{color:var(--danger)}
@@ -59,17 +53,12 @@ main{padding:24px 0}
 .trail-head h2{font-size:18px;line-height:1.35}
 .trail-head p{font-size:14px;color:var(--muted);text-align:right}
 .trails{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.trail{position:relative;display:flex;align-items:center;gap:16px;justify-content:space-between;text-align:left;padding:12px 16px;min-height:100px;border:1px solid #749385;background:linear-gradient(135deg,#294840,#203934);border-radius:12px;min-width:0}
-.trail:hover:not(:disabled){background:linear-gradient(135deg,#38594c,#294840);border-color:#ffcf91}
-.trail:disabled{background:#283a3b;color:#c3d2cc;border-color:#647875}
-.trail-art{width:72px;height:60px;flex:none;color:#a9d2ad}
-.trail:disabled .trail-art{color:#aabdb6}
-.trail-name{font-weight:750;font-size:18px;white-space:nowrap}
-.trail-caption{font-size:14px;display:block;color:#c4dbce;font-weight:500}
-.trail:disabled .trail-caption{color:#c3d2cc}
-.trail-arrow{width:20px;height:20px;color:var(--accent);flex:none}
-.trail:disabled .trail-arrow{color:#bdccc6}
-.legend{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;color:var(--muted);font-size:14px;margin-top:12px}
+.trail{position:relative;display:flex;align-items:center;gap:16px;justify-content:space-between;text-align:left;padding:12px 16px;min-height:100px}
+.trail-art{width:72px;height:60px;flex:none}
+.trail-name{font-size:18px;white-space:nowrap}
+.trail-caption{font-size:14px;display:block;font-weight:500}
+.trail-arrow{width:20px;height:20px;flex:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;color:var(--muted);font-size:14px}
 .legend span{display:inline-flex;gap:8px;align-items:center}
 .dot{width:12px;height:12px;border-radius:50%;border:2px solid #a4c6b9;display:inline-block;flex:none}
 .dot.now{background:var(--accent);border-color:var(--accent)}
@@ -91,7 +80,7 @@ main{padding:24px 0}
 .top{align-items:flex-start;flex-direction:column;padding:16px 0;gap:12px}
 .top-actions{width:100%;justify-content:space-between;gap:8px}
 .wallet{flex:1;justify-content:flex-end}
-.wallet{justify-content:flex-end;gap:4px}
+.wallet{justify-content:flex-end}
 .wallet button{padding:8px 12px}
 .brandmark{width:44px;height:44px}
 .intro{align-items:flex-start;margin-bottom:12px}
@@ -115,7 +104,7 @@ main{padding:24px 0}
 .trail-art{width:48px;height:44px}
 .trail-name{font-size:14px}
 .trail-arrow{display:none}
-.legend{gap:4px 12px;margin-top:12px}
+.legend{gap:8px 12px}
 .footer{padding-bottom:16px}
 main{padding:16px 0}
 }
@@ -141,7 +130,7 @@ main{padding:16px 0}
 .brand{gap:8px}
 .brandmark{width:44px;height:44px}
 .top-actions{width:auto;flex:1 1 auto;justify-content:flex-start}
-.wallet{gap:4px;justify-content:flex-end}
+.wallet{justify-content:flex-end}
 .wallet button{padding:8px}
 .address{padding:4px;gap:4px}
 
@@ -170,7 +159,7 @@ main{padding:16px 0}
 .stat-value{font-size:18px}
 .stat-value.camp{font-size:14px;line-height:1.6}
 
-.legend{margin-top:0;gap:8px 12px}
+.legend{gap:8px 12px}
 .footer{padding-bottom:16px}
 
 }
@@ -184,7 +173,7 @@ main{padding:16px 0}
   --bg:var(--granito-noche);--panel:#282725;--line:#49463f;
   --ink:var(--niebla);--muted:var(--niebla);--accent:var(--ocre-rotulo);
   --green:var(--frailejon);--danger:#efaa94;--radius:8px;
-  --wood-edge:#69533d;--wood-hover:#493827;
+  --ocre-edge:#bd9f13;
 }
 
 body{background:var(--bg)}
@@ -225,25 +214,7 @@ h1,h2,.stat-value,.banner strong{color:var(--heading)}
 
 .trail-area{background:var(--panel);border-color:var(--line)}
 
-button{background:var(--panel);border-color:var(--line);border-radius:6px}
-
-button:hover:not(:disabled){background:var(--hover);border-color:var(--liquen)}
-
-button:focus-visible{outline-color:var(--heading)}
-
-.trail,.trail:disabled{background:var(--madera-rotulo);border-color:var(--wood-edge);color:var(--sign-ink)}
-
-.trail:hover:not(:disabled){background:var(--wood-hover);border-color:var(--paramo)}
-
-.trail:disabled{border-style:dashed}
-
-.trail :is(.trail-art,.trail-caption,.trail-arrow),.trail:disabled :is(.trail-art,.trail-caption,.trail-arrow){color:inherit}
-
 .trail-name{font-weight:700;letter-spacing:.01em}
-
-.wallet .connect,.wallet .connect:hover:not(:disabled){background:var(--sign-ink);border-color:var(--sign-ink);color:var(--granito-noche)}
-
-.wallet .connect:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--wood-edge)}
 
 .dot{border-color:var(--ink)}
 
@@ -308,7 +279,14 @@ button:focus-visible{outline-color:var(--heading)}
   --note: var(--liquen);
   --danger-bg: #32231f;
   --hover: var(--roca);
-  --sign-ink: var(--ocre-rotulo);
+  --button-face: var(--roca);
+  --button-face-end: var(--roca);
+  --button-ink: var(--nube);
+  --button-frame: var(--liquen);
+  --button-edge: var(--granito-noche);
+  --button-focus: var(--ocre-rotulo);
+  --button-muted-face: var(--roca);
+  --button-muted-ink: var(--niebla);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -324,23 +302,129 @@ button:focus-visible{outline-color:var(--heading)}
   --danger: #822f21;
   --danger-bg: #fff3ec;
   --hover: var(--niebla);
+  --button-face: var(--nube);
+  --button-face-end: var(--niebla);
+  --button-ink: var(--granito-noche);
+  --button-frame: var(--paramo);
+  --button-edge: var(--liquen);
+  --button-focus: var(--madera-rotulo);
+  --button-muted-face: var(--niebla);
+  --button-muted-ink: var(--roca);
 }
 .brand h1 { margin-top: 4px; }
 .icon-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .icon-action > svg { width: 18px; height: 18px; flex: none; }
 .top-actions button { height: 44px; white-space: nowrap; }
-#theme { width: 44px; padding: 0; }
-.language { display: inline-flex; border-radius: 6px; }
-.language button { width: 44px; padding: 0; }
-.language button:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
-.language button:last-child { border-start-start-radius: 0; border-end-start-radius: 0; }
-.language button[aria-pressed="true"] { color: var(--bg); background: var(--ink); }
-.language button:focus-visible { z-index: 1; }
-.recovery-warning { padding: 12px; border: 1px solid var(--danger); background: var(--danger-bg); }
-.recovery-warning p { color: var(--danger); margin-bottom: 6px; }
-.recovery-warning a { margin-inline-end: 12px; }
+/* Relieve: reserve control geometry; only the key and its shadow travel. */
+:is(button, .flag-options label) {
+  --face: var(--button-face);
+  --face-end: var(--button-face-end);
+  --control-ink: var(--button-ink);
+  --frame: var(--button-frame);
+  --edge: var(--button-edge);
+  --depth: 4px;
+  --shine: inset 0 1px 0 #fafbfb42;
+  --rest: 0 var(--depth) 0 var(--edge), var(--shine);
+  --pressed: var(--shine);
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--frame);
+  border-radius: 13px;
+  color: var(--control-ink);
+  background: linear-gradient(var(--face), var(--face-end));
+  box-shadow: var(--rest);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+  cursor: pointer;
+}
+button.connect {
+  --face: var(--ocre-rotulo);
+  --face-end: var(--ocre-edge);
+  --control-ink: var(--granito-noche);
+  --frame: var(--ocre-edge);
+  --edge: var(--paramo);
+}
+button.trail {
+  --face: var(--roca);
+  --face-end: var(--madera-rotulo);
+  --control-ink: var(--nube);
+  --frame: var(--liquen);
+  --edge: var(--granito-noche);
+  --depth: 5px;
+  border-radius: 15px;
+}
+.trail[data-trail="1"] { --frame: var(--ocre-edge); }
+.trail[data-trail="2"] { --frame: var(--laguna); }
+.trail:not(:disabled)[data-trail="0"] .trail-arrow { color: var(--frailejon); }
+.trail:not(:disabled)[data-trail="1"] .trail-arrow { color: var(--ocre-rotulo); }
+.trail:not(:disabled)[data-trail="2"] .trail-arrow { color: var(--cielo); }
+.flag-options label:has(:checked) { border-color: var(--button-focus); }
+#theme { width: 44px; padding: 0; border-radius: 50%; }
+:root:not([data-theme="light"]) #theme:not(:disabled) { --face-end: var(--granito-noche); }
+
+.language {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  border-radius: 999px;
+  background: var(--granito-noche);
+}
+.language::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 3px auto 3px 3px;
+  width: 38px;
+  border-radius: inherit;
+  background: var(--ocre-rotulo);
+  transition: transform 170ms ease;
+}
+.language:has(#lang-en[aria-pressed="true"])::before { transform: translateX(44px); }
+.language:has(button:disabled)::before { opacity: 0; }
+.language button { width: 44px; padding: 0; border-radius: inherit; }
+.language button:not(:disabled) {
+  --rest: none;
+  --pressed: inset 0 0 0 1px var(--liquen);
+  --depth: 0px;
+  color: var(--nube);
+  background: transparent;
+  border-color: transparent;
+}
+.language button:not(:disabled)[aria-pressed="true"] { color: var(--granito-noche); }
+:is(button:not(:disabled), .flag-options label:not(:has(:disabled))):hover { border-color: var(--button-focus); }
+.language button:not(:disabled):hover { border-color: var(--liquen); }
+:is(button:not(:disabled), .flag-options label:not(:has(:disabled))):active {
+  transform: translateY(var(--depth));
+  box-shadow: var(--pressed);
+}
+:is(button:focus-visible, .flag-options label:has(:focus-visible)) {
+  outline: 2px solid var(--button-focus);
+  outline-offset: 3px;
+  z-index: 2;
+}
+:is(button:disabled, .flag-options label:has(:disabled)) {
+  --face: var(--button-muted-face);
+  --face-end: var(--button-muted-face);
+  --control-ink: var(--button-muted-ink);
+  --frame: var(--button-frame);
+  --rest: none;
+  border-style: dashed;
+  opacity: 1;
+  cursor: not-allowed;
+}
+:is(.trail:disabled, .flag-options label:has(:disabled)) { --rest: 0 3px 0 var(--button-edge); }
+@media (forced-colors: active) {
+  :is(button, .flag-options label) { border-color: ButtonText; border-block-end-width: max(1px, var(--depth)); }
+  :is(button:disabled, .flag-options label:has(:disabled)) { border-color: GrayText; }
+  :is(button:focus-visible, .flag-options label:has(:focus-visible)) { outline-color: Highlight; }
+  .flag-options label:has(:checked), .language button:not(:disabled)[aria-pressed="true"] { border-color: Highlight; }
+  .language button:not(:disabled) { border-style: solid; border-color: ButtonText; }
+}
+/* The existing page-wide reduced-motion rule also covers the pill thumb. */
+.recovery-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; border: 1px solid var(--danger); background: var(--danger-bg); }
+.recovery-warning p { flex-basis: 100%; color: var(--danger); }
 .recovery-warning button { padding: 6px 10px; }
 .trails { grid-template-columns: repeat(3, round(down, calc((100% - 2 * var(--trail-gap)) / 3), 1px)); justify-content: center; --trail-gap: 12px; }
+.trails + .legend { margin-top: 13px; }
 .trail-caption { line-height: 1.35; }
 .trail-desktop > span { display: inline-block; white-space: nowrap; }
 .trail-desktop > span + span { margin-inline-start: .25em; }
@@ -348,7 +432,7 @@ button:focus-visible{outline-color:var(--heading)}
 @media (width < 1024px) {
   .top { display: grid; grid-template-columns: minmax(0, 1fr) 44px 88px; }
   .top-actions, .wallet { display: contents; }
-  .brand { grid-area: 1 / 1 / 2 / -1; margin-inline-end: 76px; }
+  .brand { grid-area: 1 / 1 / 2 / -1; margin-inline-end: 80px; }
   .network { grid-area: 1 / 3; justify-self: end; }
   #connect { grid-area: 2 / 1; padding: 0 4px; }
   #theme { grid-area: 2 / 2; }
@@ -384,13 +468,13 @@ a { color: var(--accent); }
 }
 .picker { min-inline-size: 0; margin: 16px 0 0; padding: 0; border: 0; color: var(--ink); }
 .picker legend { padding: 0; margin-bottom: 8px; font-weight: 750; }
-.flag-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--trail-gap); --trail-gap: 12px; }
-.flag-options label { display: flex; gap: 6px; align-items: center; min-height: 44px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; }
-.flag-options label:has(:checked) { border-color: var(--accent); }
+/* Keep 8px of clear space below each flag key's 4px relief edge. */
+.flag-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px var(--flag-column-gap, 12px); }
+.flag-options label { display: flex; gap: 6px; align-items: center; padding: 4px 8px; }
 .flag-options input { margin: 0; accent-color: var(--accent); }
 .flag-icon { display: inline-block; width: 22px; height: 20px; flex: none; vertical-align: middle; }
 #route .flag-icon { width: 26px; height: 23px; }
-#save-flag { margin-top: 8px; padding: 4px 12px; }
+#save-flag { margin-top: 12px; padding: 8px 16px; font-weight: 650; }
 .leaderboard { margin-block: 16px; padding: 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
 .leaderboard table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 8px; text-align: center; font-variant-numeric: tabular-nums; }
 .leaderboard :is(th, td) { padding: 6px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -403,21 +487,18 @@ a { color: var(--accent); }
 .banner .sighting:not([hidden]) { display: flex; align-items: center; gap: 6px; font-weight: 700; }
 .sighting svg { width: 22px; height: 22px; flex: none; }
 @media (width < 1024px) {
-  .flag-options { --trail-gap: 8px; }
+  .flag-options { --flag-column-gap: 8px; }
 }
 @media (width < 500px) {
   .flag-options label { display: grid; grid-template-columns: auto auto; justify-content: center; justify-items: center; gap: 2px 6px; text-align: center; padding: 4px 2px; }
   .flag-options label span { grid-column: 1 / -1; font-size: .875rem; overflow-wrap: anywhere; }
-  .leaderboard table { font-size: .75rem; }
+  .leaderboard table { font-size: .875rem; }
   .leaderboard :is(th, td) { padding-inline: 2px; }
   .leaderboard .flag-icon { display: block; }
 }
 
-/* Polish: consistent stat alignment, a full-width last stat when the count is odd, and a palette-matching flag button. */
+/* Keep the last stat full width when the mobile grid has an odd count. */
 .stat { align-items: flex-start; }
 @media (max-width: 1023px) { .stats > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .legend + .picker { margin-top: 16px; }
-#save-flag { min-height: 44px; padding: 8px 16px; background: #3a2e22; color: #e0b42a; border: 1px solid #6b5537; border-radius: 6px; font-weight: 650; }
-#save-flag:hover:not(:disabled) { background: #4a3b2b; }
-#save-flag:disabled { color: #c9a63a; opacity: 1; }
 :root[data-theme="light"] .network { background: #d3dce6; border: 1px solid #b7c3cf; }
