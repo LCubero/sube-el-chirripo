@@ -68,14 +68,18 @@ export function animateSummit(scene: SVGSVGElement, style: number, dialogFlag: H
 /** Confetti in the flag colours, drawn above the summit dialog (its own canvas lives in the top layer). */
 async function celebrate(dialogFlag: HTMLElement, colors: string[]) {
   const dialog = dialogFlag.closest('dialog');
-  if (!dialog) return;
+  if (!dialog?.open) return;
+  let canvas: HTMLCanvasElement | undefined;
   try {
     const { default: confetti } = await import('canvas-confetti');
-    const canvas = document.createElement('canvas');
+    // The player may have closed the summit dialog while the module loaded.
+    if (!dialog.open) return;
+    canvas = document.createElement('canvas');
     canvas.className = 'summit-confetti';
     canvas.setAttribute('aria-hidden', 'true');
     dialog.append(canvas);
     const fire = confetti.create(canvas, { resize: true, disableForReducedMotion: true });
+    dialog.addEventListener('close', () => fire.reset(), { once: true });
     const box = dialogFlag.getBoundingClientRect();
     const origin = { x: (box.left + box.width / 2) / innerWidth, y: (box.top + box.height / 2) / innerHeight };
     const burst = { colors, origin, ticks: 160, scalar: .9, disableForReducedMotion: true };
@@ -84,8 +88,8 @@ async function celebrate(dialogFlag: HTMLElement, colors: string[]) {
       fire({ ...burst, particleCount: 40, spread: 120, startVelocity: 26, decay: .92 }),
     ]);
     fire.reset();
-    canvas.remove();
   } catch { /* Celebration is optional. */ }
+  finally { canvas?.remove(); }
 }
 
 export function animateQuetzal(scene: SVGSVGElement, shiny: boolean) {

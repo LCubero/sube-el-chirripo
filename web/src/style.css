@@ -353,7 +353,8 @@ button.trail[data-card="2"] { --face: var(--danger-bg); --face-end: var(--granit
 :root[data-theme="light"] button.trail[data-card="2"]:not(:disabled) { --face: var(--madera-rotulo); }
 button.trail { grid-area: 1 / 1; position: relative; backface-visibility: hidden; }
 .card-info { grid-area: 2 / 1; }
-.card-back { grid-area: 1 / 1; z-index: 1; display: grid; place-items: center; pointer-events: none;
+/* Hidden except while it covers the card; while visible it forwards taps to the card (main.ts). */
+.card-back { grid-area: 1 / 1; z-index: 1; display: grid; place-items: center; visibility: hidden; cursor: pointer;
   border: 1px solid var(--button-frame); border-radius: 15px 15px 0 0;
   background: var(--panel); color: var(--accent); opacity: 0; backface-visibility: hidden; }
 .card-back svg { width: 62%; max-width: 88px; }
@@ -417,8 +418,8 @@ button.card-info { justify-self: center; width: 44px; height: 44px; min-height: 
   to { transform: perspective(700px) rotateY(0deg); }
 }
 @keyframes card-back {
-  from { transform: perspective(700px) rotateY(0deg); opacity: 1; }
-  to { transform: perspective(700px) rotateY(180deg); opacity: 1; }
+  from { transform: perspective(700px) rotateY(0deg); opacity: 1; visibility: visible; }
+  to { transform: perspective(700px) rotateY(180deg); opacity: 1; visibility: visible; }
 }
 .rested .banner-symbol:first-child { animation: pitch-tent 340ms ease-out; }
 @keyframes pitch-tent { 50% { transform: translateY(-3px) scale(1.15); } }

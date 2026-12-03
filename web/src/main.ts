@@ -57,6 +57,8 @@ const cardSlots = buttons.map((button, id) => {
   back.setAttribute('aria-hidden', 'true');
   back.innerHTML = '<svg viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 35 16 24 21 27 28 13 36 11 42 23 47 21 60 35Z"/><path d="M12 41h40M26 35l9-8-5-4 6-12"/><circle cx="49" cy="10" r="3" fill="currentColor" stroke="none"/></svg>';
   slot.append(button, info, back);
+  // A tap during the flip lands on the back: play the card as if the front was tapped.
+  back.addEventListener('click', () => button.click());
   return { slot, info };
 });
 let shownHand = '';
