@@ -82,7 +82,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
   };
   async function connect(fromIntro = false) {
     if (fromIntro) {
-      await intro.getByRole('button', { name: 'Conectar con Varial' }).click();
+      await intro.getByRole('button', { name: 'Conectar Varial' }).click();
     } else {
       await open('wallet');
       await page.locator('#connect').click();
@@ -168,7 +168,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
     await step('01-connect-language-theme', async () => {
       await page.goto('./');
       await expect(intro).toBeVisible();
-      const ranking = intro.getByRole('button', { name: 'Ver ranking', exact: true });
+      const ranking = intro.getByRole('button', { name: /Ranking.*diez mejores/ });
       await ranking.click();
       await expect(page.locator('#panel-ranking')).toBeVisible();
       await page.locator('#ranking-back').click();
@@ -176,13 +176,16 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await expect(intro).toBeVisible();
       await expect(page.locator('#address')).toBeHidden();
       await controls(false);
-      const next = intro.getByRole('button', { name: 'Siguiente' });
-      await next.focus();
-      await page.keyboard.press('End');
-      await expect(intro.getByRole('heading', { name: 'Llega a la cumbre' })).toBeVisible();
-      await expect(next).toBeFocused();
-      await page.keyboard.press('Home');
-      await expect(intro.getByRole('heading', { name: 'Elige una carta' })).toBeVisible();
+      await expect(intro.getByRole('heading', { name: 'Sube el Chirripó' })).toBeVisible();
+      await expect(intro.getByRole('button', { name: 'Conectar Varial' })).toBeVisible();
+      const cards = intro.getByRole('button', { name: /Las cartas.*7 cartas/ });
+      await cards.focus();
+      await expect(cards).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#catalogue')).toBeVisible();
+      await page.locator('.menu [data-destination="home"]').click();
+      await expect(intro).toBeVisible();
+      await expect(page.locator('#catalogue')).toBeHidden();
       const root = page.locator('html');
       const darkTheme = page.locator('#theme-dark');
       const lightTheme = page.locator('#theme-light');
@@ -190,7 +193,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const sound = page.locator('#sound');
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.emulateMedia({ reducedMotion: 'no-preference' });
-      const rules = intro.getByRole('button', { name: 'Cómo se juega' });
+      const rules = intro.getByRole('button', { name: 'Cómo jugar' });
       await rules.focus();
       await page.keyboard.press('Enter');
       // «Cómo se juega» now opens the Guía screen (T26.6), not a dialog.
@@ -262,7 +265,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await expect(summit).toBeHidden();
       await expect(page.locator('#intro')).toBeVisible();
       await expect(page.locator('#logout')).toBeVisible();
-      const resume = page.getByRole('button', { name: 'Ir a la subida' });
+      const resume = page.getByRole('button', { name: 'Iniciar subida' });
       await expect(page.locator('#intro-title')).toBeFocused();
       await resume.click();
       await expect(page.locator('#step-count')).toHaveText('Paso 0 de 12');

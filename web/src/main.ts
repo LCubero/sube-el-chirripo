@@ -10,7 +10,6 @@ import { flagIcon, flagNames } from './flags.ts';
 import { confirmationFailure, PendingTxError, TxError, type TxAction, type TxStep } from './tx.ts';
 import { camps, locale, preference, remember, t, setLocale, trails } from './i18n.ts';
 import type { Message } from './i18n.ts';
-import { setupIntroCarousel } from './intro.ts';
 import { artUrl } from './assets.ts';
 import { initialScreen, navigate, type Destination } from './screens.ts';
 import { rankingView } from './ranking.ts';
@@ -42,8 +41,9 @@ const intro = el('intro');
 const introConnect = el<HTMLButtonElement>('intro-connect');
 const logout = el<HTMLButtonElement>('logout');
 const game = document.querySelector<HTMLElement>('.game')!;
-setupIntroCarousel(el('intro-carousel'));
-intro.style.setProperty('--hero-art', `url("${artUrl('hero')}")`);
+for (const art of ['hero', 'hiker', 'bird'] as const) {
+  game.style.setProperty(`--${art}-art`, `url("${artUrl(art)}")`);
+}
 const introPlay = el<HTMLButtonElement>('intro-play');
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('.menu [data-destination]')];
 const screens = { home: 'intro', cards: 'catalogue', ranking: 'panel-ranking', profile: 'panel-statistics', guide: 'panel-help' } as const;
@@ -105,13 +105,16 @@ const catalogueButtons = catalogueCards('all').map(entry => {
     inspectedCard = entry;
     showCardDetail();
   });
-  el('catalogue-cards').append(button);
-  return { entry, button };
+  const shelf = document.createElement('div');
+  shelf.className = 'catalogue-shelf';
+  shelf.append(button);
+  el('catalogue-cards').append(shelf);
+  return { entry, button, shelf };
 });
 const filterButtons = [...document.querySelectorAll<HTMLButtonElement>('#catalogue [data-filter]')];
 for (const filter of filterButtons) filter.addEventListener('click', () => {
   const entries = catalogueCards(filter.dataset.filter as CardFilter);
-  for (const { entry, button } of catalogueButtons) button.hidden = !entries.includes(entry);
+  for (const { entry, shelf } of catalogueButtons) shelf.hidden = !entries.includes(entry);
   for (const button of filterButtons) button.setAttribute('aria-pressed', String(button === filter));
 });
 const selection = new HandSelection();
@@ -287,12 +290,18 @@ function showCardCopy() {
     const copy = detailCopy(entry);
     const name = document.createElement('strong');
     name.textContent = copy.name;
-    const summary = document.createElement('span');
+    const copyPlate = document.createElement('span');
+    copyPlate.className = 'catalogue-copy';
+    copyPlate.append(name);
     if (entry !== 'back') {
       const [gain, risk, effect, cost] = cardCopy(entry).lines;
-      summary.textContent = (isTrail(entry) ? [gain, risk] : [effect, cost]).join(' · ');
+      for (const line of isTrail(entry) ? [gain, risk] : [effect, cost]) {
+        const value = document.createElement('span');
+        value.textContent = line;
+        copyPlate.append(value);
+      }
     }
-    button.replaceChildren(name, summary);
+    button.replaceChildren(copyPlate);
   }
   showCardDetail();
 }
@@ -340,6 +349,11 @@ function renderBanner() {
 }
 
 function syncControls() {
+  const walletLabel = el('header-wallet').querySelector('span')!;
+  walletLabel.textContent = t(player ? 'wallet' : 'headerConnect');
+  walletLabel.dataset.msg = player ? 'wallet' : 'headerConnect';
+  el('header-wallet').setAttribute('aria-label', walletLabel.textContent);
+  el('abandon').hidden = !player;
   introConnect.hidden = Boolean(player);
   introPlay.hidden = !player;
   el('expedition-connect-note').hidden = Boolean(player);
@@ -380,7 +394,7 @@ function showSelection() {
   for (const [id, button] of buttons.entries()) button.setAttribute('aria-pressed', String(id === card));
   playCard.disabled = !selection.canPlay(playBlocked());
   detailCard.disabled = !copy || pending;
-  const summary = copy ? [t('selectedCard', copy.name), ...copy.lines.slice(0, 2)].join(' · ') : t('choose');
+  const summary = copy ? [t('selectedCard', copy.name), ...copy.lines.slice(0, 2)].join(' · ') : '';
   if (el('selection-summary').textContent !== summary) el('selection-summary').textContent = summary;
 }
 
