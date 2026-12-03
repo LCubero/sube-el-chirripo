@@ -1,9 +1,9 @@
-import { Account, Keypair, SorobanDataBuilder, Transaction, TransactionBuilder, rpc, xdr } from '@stellar/stellar-sdk';
+import { Account, Address, Keypair, SorobanDataBuilder, Transaction, TransactionBuilder, rpc, xdr } from '@stellar/stellar-sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { Client } from './bindings/src/index.js';
 import { contractId, networkPassphrase, rpcUrl } from './config.ts';
 import * as transactions from './tx.ts';
-import { resourceMargin, submitAction } from './tx.ts';
+import { REFUNDABLE_BUFFER_STROOPS, resourceMargin, submitAction } from './tx.ts';
 import varial from '@stellar/varial-sdk';
 import { onTestnet, signForPlayer, WalletError } from './wallet.ts';
 
@@ -34,16 +34,21 @@ describe('write controls', () => {
   class Node {
     disabled = false;
     textContent = '';
+    value = '';
+    focus() {}
     dataset: Record<string, string> = {};
+    parentElement = { title: '' };
     classList = { add() {}, remove() {}, toggle() {} };
     children: Node[] = [];
-    close() {}
-    handlers = new Map<string, () => void>();
-    addEventListener(name: string, handler: () => void) { this.handlers.set(name, handler); }
-    fire(name = 'click') { this.handlers.get(name)?.(); }
+    open = false;
+    showModal() { this.open = true; }
+    close() { this.open = false; }
+    handlers = new Map<string, (event: { preventDefault(): void }) => void>();
+    addEventListener(name: string, handler: (event: { preventDefault(): void }) => void) { this.handlers.set(name, handler); }
+    fire(name = 'click') { this.handlers.get(name)?.({ preventDefault() {} }); }
     querySelector() { return new Node(); }
     insertCell() { return new Node(); }
-    append() {}
+    append(...children: Node[]) { this.children.push(...children); }
     replaceChildren(...children: Node[]) { this.children = children; }
     setAttribute() {}
   }
@@ -77,12 +82,12 @@ describe('write controls', () => {
       return nodes.get(id)!;
     };
     const trail = new Node();
-    const cardButtons = [trail, new Node(), new Node(), new Node()];
+    const cardButtons = [trail, ...Array.from({ length: 6 }, () => new Node())];
     Object.assign(node('card-templates'), { content: { querySelectorAll: () => cardButtons } });
     const radios: Node[] = [];
     const renderMountain = vi.fn();
     const player = Keypair.random().publicKey();
-    const stats = { camp: 0, flag_style: 1, turns: 0, best: 0, quetzals: 0, flags: 0, minutes: null, hand: [0, 1], expires_ledger: 0, turns_total: 0n, rests: 0n, falls: 0n, landslides: 0n };
+    const stats = { rev: 9n, shinies: 0, nick: null, guide: false, erased: false, bootsRemaining: 0, guides: 0n, erases: 0n, boots: 0n, camp: 0, flag_style: 1, turns: 0, best: 0, quetzals: 0, flags: 0, minutes: null, hand: [0, 1, 3], expires_ledger: 0, turns_total: 0n, rests: 0n, falls: 0n, landslides: 0n };
     const getStats = vi.fn().mockResolvedValue(stats);
     let stalledStats!: typeof import('./game.ts').getStats;
     const act = vi.fn().mockResolvedValue({ value: null });
@@ -102,7 +107,7 @@ describe('write controls', () => {
       constructor(options: Client['options']) {
         super(options);
         // Let climb finish normally; only the real player simulation hits the stalled fetch.
-        this.climb = vi.fn().mockResolvedValue({ result: { camp: 0, expires_ledger: 0, turns: 0, hand: [0, 1] } });
+        this.climb = vi.fn().mockResolvedValue({ result: { camp: 0, expires_ledger: 0, turns: 0, hand: [0, 1, 3] } });
       }
     } }));
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
@@ -134,54 +139,92 @@ describe('write controls', () => {
     };
   }
 
+  it('refreshes after a stale hand and uses the new revision for the next play', () =>
+    withWriteControls(async ({ node, trail, act, getStats, stats, flush }) => {
+      getStats.mockResolvedValue({ ...stats, rev: 12n });
+      act.mockRejectedValueOnce(new transactions.TxError('staleTurn', 'SIMULATION_FAILED'));
+      trail.fire();
+      await flush();
+      expect(node('banner-title').textContent).toMatch(/mano cambió/);
+      expect(act).toHaveBeenNthCalledWith(1, expect.objectContaining({ expected: 9n }), expect.any(Function));
+      act.mockRejectedValueOnce(new transactions.TxError('unconfirmed', 'TEST_STOP'));
+      trail.fire();
+      await flush();
+      expect(act).toHaveBeenNthCalledWith(2, expect.objectContaining({ expected: 12n }), expect.any(Function));
+    }));
+
+  it('decodes the void return from abandon using the generated contract spec', () => {
+    const client = new Client({ contractId, networkPassphrase, rpcUrl });
+    expect(transactions.decodeReturn(client, 'abandon', xdr.ScVal.scvVoid())).toBeNull();
+    expect(() => transactions.decodeReturn(client, 'abandon', xdr.ScVal.scvBool(true))).toThrow();
+  });
+
   it('mounts only dealt card buttons and refuses a click from an undealt button', () =>
     withWriteControls(async ({ node, cardButtons, act, flush }) => {
-      expect(node('hand').children).toEqual([cardButtons[0], cardButtons[1], cardButtons[3]]);
+      expect(node('hand').children.map(slot => slot.children[0])).toEqual([cardButtons[0], cardButtons[1], cardButtons[3]]);
       cardButtons[2].disabled = false;
       cardButtons[2].fire();
       await flush();
       expect(act).not.toHaveBeenCalled();
     }));
 
+  it('submits one nickname write only after ASCII validation', () =>
+    withWriteControls(async ({ node, player, act, flush }) => {
+      node('nick').value = 'Inválido';
+      node('nick-form').fire('submit');
+      await flush();
+      expect(act).not.toHaveBeenCalled();
+      expect(node('nick-hint').textContent).toContain('ASCII');
+      node('nick').value = '  Pura Vida_5  ';
+      node('nick-form').fire('submit');
+      await flush();
+      expect(act).toHaveBeenCalledExactlyOnceWith({ method: 'set_nick', player, nick: 'Pura Vida_5' }, expect.any(Function));
+      expect(node('banner-title').textContent).toBe('Apodo guardado.');
+    }));
+
   it('uses the same camp for the HUD and mountain, including after a summit reset', () =>
     withWriteControls(async ({ node, cardButtons, stats, getStats, renderMountain, act, flush }) => {
-      getStats.mockResolvedValue({ ...stats, camp: 3, hand: [0, 2] });
+      getStats.mockResolvedValue({ ...stats, camp: 9, hand: [0, 2, 6] });
       node('refresh').fire();
       await flush();
-      expect(node('camp').textContent).toBe('Cuesta de los Arrepentidos');
-      expect(renderMountain.mock.lastCall?.[0]).toBe(3);
+      expect(node('camp').textContent).toBe('Base Crestones');
+      expect(node('step-count').textContent).toBe('Paso 9 de 12');
+      expect(renderMountain.mock.lastCall?.[0]).toBe(9);
 
       vi.stubGlobal('matchMedia', () => ({ matches: false }));
-      act.mockResolvedValueOnce({ value: { camp: 6, camp_before: 3, card: 2, summit: true,
-        best: 4, expires_ledger: 0, flags: 1, hand: [0, 1], landslide: false,
-        quetzal: false, quetzals: 0, rested: false, roll: 6, turns: 4 } });
+      act.mockResolvedValueOnce({ value: { camp: 12, camp_before: 9, card: 2, summit: true,
+        best: 4, expires_ledger: 0, flags: 1, hand: [0, 1, 3], landslide: false,
+        quetzal: false, shiny: false, quetzals: 0, rested: false, roll: 6, turns: 4 } });
       getStats.mockResolvedValue({ ...stats, flags: 1 });
       cardButtons[2].fire();
       await flush();
+      expect(node('camp').textContent).toBe('Cumbre del Chirripó');
+      expect(renderMountain.mock.lastCall?.[0]).toBe(12);
+      node('next-climb').fire();
       expect(node('camp').textContent).toBe('San Gerardo');
       expect(renderMountain.mock.lastCall?.[0]).toBe(0);
     }));
 
   it('updates the stats panel average and announces a locally expired climb once', () =>
     withWriteControls(async ({ node, cardButtons, stats, getStats, act, flush }) => {
-      const active = { ...stats, camp: 3, flags: 3, turns: 4, turns_total: 29n, expires_ledger: 720, hand: [1, 2] };
+      const active = { ...stats, camp: 3, flags: 3, turns: 4, turns_total: 29n, expires_ledger: 720, hand: [1, 2, 3] };
       getStats.mockResolvedValue(active);
       node('refresh').fire();
       await flush();
       expect(node('stat-average').textContent).toBe('9,7');
-      expect(node('hand').children).toEqual([cardButtons[1], cardButtons[2], cardButtons[3]]);
-      const expired = { ...active, camp: 0, turns: 0, expires_ledger: 0, hand: [0, 1] };
+      expect(node('hand').children.map(slot => slot.children[0])).toEqual([cardButtons[1], cardButtons[2], cardButtons[3]]);
+      const expired = { ...active, camp: 0, turns: 0, expires_ledger: 0, hand: [0, 1, 3] };
       getStats.mockResolvedValue(expired);
       node('refresh').fire();
       await flush();
       expect(node('banner-detail').textContent).toContain('Te bajaste del cerro');
       act.mockImplementationOnce(async (action, onStep) => {
-        expect(action).toEqual(expect.objectContaining({ method: 'play', card: 3 }));
+        expect(action).toEqual(expect.objectContaining({ method: 'play', card: 3, expected: 9n }));
         onStep('signature');
         expect(node('banner-title').textContent).toBe('Firma en Varial…');
-        getStats.mockResolvedValue({ ...expired, turns: 1, turns_total: 30n, rests: 1n, falls: 1n, expires_ledger: 1440, hand: [2, 1] });
+        getStats.mockResolvedValue({ ...expired, turns: 1, turns_total: 30n, rests: 1n, falls: 1n, expires_ledger: 1440, hand: [2, 1, 6] });
         return { value: { best: 0, camp_before: 0, camp: 0, card: 3, expires_ledger: 1440, flags: 3,
-          hand: [2, 1], landslide: false, quetzal: false, quetzals: 0, rested: true, roll: 0, summit: false, turns: 1 } };
+          hand: [2, 1, 6], landslide: false, quetzal: false, shiny: false, quetzals: 0, rested: true, roll: 0, summit: false, turns: 1 } };
       });
       cardButtons[3].fire();
       await flush();
@@ -189,7 +232,7 @@ describe('write controls', () => {
       expect(node('banner-detail').textContent).not.toContain('Te bajaste del cerro');
       expect(node('stat-falls').textContent).toBe('1');
       expect(node('stat-average').textContent).toBe('10');
-      expect(node('hand').children).toEqual([cardButtons[2], cardButtons[1], cardButtons[3]]);
+      expect(node('hand').children.map(slot => slot.children[0])).toEqual([cardButtons[2], cardButtons[1], cardButtons[6]]);
     }));
 
   it('keeps the confirmed flag and unlocks after wallet timeout and a stalled post-recovery player read', () =>
@@ -238,7 +281,7 @@ describe('write controls', () => {
       node('recheck').fire();
       await flush();
       const turn = { best: 0, camp: 1, camp_before: 0, card: 0, expires_ledger: 721, flags: 0,
-        hand: [0, 1], landslide: false, quetzal: false, quetzals: 0, rested: false, roll: 4, summit: false, turns: 1 };
+        hand: [0, 1, 3], landslide: false, quetzal: false, quetzals: 0, rested: false, roll: 4, shiny: false, summit: false, turns: 1 };
       const returnValue = xdr.ScVal.scvMap(Object.entries(turn).map(([key, value]) => new xdr.ScMapEntry({
         key: xdr.ScVal.scvSymbol(key), val: Array.isArray(value) ? xdr.ScVal.scvVec(value.map(n => xdr.ScVal.scvU32(n)))
           : typeof value === 'boolean' ? xdr.ScVal.scvBool(value) : xdr.ScVal.scvU32(value),
@@ -345,13 +388,13 @@ describe('recovery deadline', () => {
 describe('resourceMargin', () => {
   it('rounds up multipliers and covers a summit write budget', () => {
     expect(resourceMargin({ instructions: 101, diskReadBytes: 1001, writeBytes: 648, fee: 100n })).toEqual({
-      instructions: 127, diskReadBytes: 3812, writeBytes: 2508, fee: 150n,
+      instructions: 127, diskReadBytes: 3812, writeBytes: 2508, fee: 150n + REFUNDABLE_BUFFER_STROOPS,
     });
   });
 
   it('adds byte headroom even if simulation declares none, and rounds the fee up', () => {
     expect(resourceMargin({ instructions: 0, diskReadBytes: 0, writeBytes: 0, fee: 101n })).toEqual({
-      instructions: 0, diskReadBytes: 2560, writeBytes: 1536, fee: 152n,
+      instructions: 0, diskReadBytes: 2560, writeBytes: 1536, fee: 152n + REFUNDABLE_BUFFER_STROOPS,
     });
   });
 });
@@ -385,6 +428,22 @@ function fixture(fee = '100', restoreFee?: string) {
 }
 
 describe('submitAction', () => {
+  it('encodes and sends a nickname write through the shared pipeline with one signature', async () => {
+    const { keypair, sign, send, server } = fixture();
+    const client = new Client({ contractId, networkPassphrase, rpcUrl });
+    const player = keypair.publicKey();
+    const nick = 'Pura Vida_5';
+    const result = await submitAction({ method: 'set_nick', player, nick }, { server, sign, client });
+    expect(sign).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    const [tx] = send.mock.calls[0];
+    expect(tx.operations[0]).toMatchObject({ type: 'invokeHostFunction', func: xdr.HostFunction.hostFunctionTypeInvokeContract(
+      new xdr.InvokeContractArgs({ contractAddress: new Address(contractId).toScAddress(),
+        functionName: 'set_nick', args: client.spec.funcArgsToScVals('set_nick', { player, nick }) }),
+    ) });
+    expect(result.value).toBeNull();
+  });
+
   it('rejects an expired envelope locally without sending', async () => {
     vi.useFakeTimers();
     try {
@@ -537,8 +596,8 @@ describe('submitAction', () => {
         const soroban = envelope.value.tx.ext.value;
         expect(soroban.resources.footprint.toXdr()).toEqual(data.build().resources.footprint.toXdr());
         expect(soroban.resources.writeBytes).toBe(2508);
-        expect(soroban.resourceFee).toBe(150n);
-        expect(tx.fee).toBe('250');
+        expect(soroban.resourceFee).toBe(150n + REFUNDABLE_BUFFER_STROOPS);
+        expect(tx.fee).toBe(String(250n + REFUNDABLE_BUFFER_STROOPS));
         expect(tx.sequence).toBe('10');
         tx.sign(keypair);
         return tx.toXDR();

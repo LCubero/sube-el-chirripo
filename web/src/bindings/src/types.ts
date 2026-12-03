@@ -9,12 +9,12 @@ export interface Turn {
    */
   best: number;
   /**
-   * Camp after this turn (6 on a summit).
+   * Route step after this play (12 on a summit).
    */
   camp: number;
   camp_before: number;
   /**
-   * Trail card (0 through 2) or Acampar (3).
+   * Card id (0 through 6).
    */
   card: number;
   /**
@@ -28,21 +28,22 @@ export interface Turn {
   /**
    * Next hand (the starting hand on a summit).
    */
-  hand: [number, number];
+  hand: [number, number, number];
   landslide: boolean;
   quetzal: boolean;
   quetzals: number;
   rested: boolean;
   /**
-   * One six-sided die roll (1 through 6), or 0 when resting.
+   * One six-sided die roll (1 through 6), or 0 on non-trail cards.
    */
   roll: number;
+  shiny: boolean;
   /**
    * True when this turn reached the summit.
    */
   summit: boolean;
   /**
-   * Turns played on this climb, including this turn.
+   * Net turns on this climb.
    */
   turns: number;
 }
@@ -51,17 +52,24 @@ export interface Turn {
  * A player's climb in progress.
  */
 export interface Climb {
+  boots: number;
   /**
-   * Current camp: 0 (San Gerardo) to 5 (Valle de los Conejos). 6 is the summit.
+   * Current route step: two steps per camp; summit is step 12.
    */
   camp: number;
+  erased: boolean;
   /**
    * Last ledger where this climb is still valid (the game rule, not the TTL).
    */
   expires_ledger: number;
-  hand: [number, number];
+  guide: boolean;
+  hand: [number, number, number];
   /**
-   * Turns played on this climb, including landslides and rests.
+   * Opaque, strictly increasing hand revision; also advances on expiry and abandon, not a play count.
+   */
+  rev: bigint;
+  /**
+   * Net turns on this climb, including landslides and rests.
    */
   turns: number;
 }
@@ -81,6 +89,7 @@ export interface LeaderRow {
   best: number;
   flag_style: number;
   flags: number;
+  nick: string;
   player: string;
   quetzals: number;
 }
@@ -90,12 +99,21 @@ export interface LeaderRow {
  */
 export interface PlayerStats {
   best: number;
+  boots: bigint;
+  erases: bigint;
   falls: bigint;
   flag_style: number;
   flags: number;
+  guides: bigint;
   landslides: bigint;
+  nick: string | null;
   quetzals: number;
   rests: bigint;
+  /**
+   * Opaque, strictly increasing hand revision; also advances on expiry and abandon, not a play count.
+   */
+  rev: bigint;
+  shinies: number;
   turns_total: bigint;
 }
 
@@ -104,14 +122,16 @@ export interface PlayerStats {
  */
 export const Error = {
   /**
-   * The card id must be in 0..=3.
+   * The card id must be in 0..=6.
    */
   1 : { message: "InvalidTrail" },
   /**
    * The flag style must be in 0..6.
    */
   2 : { message: "InvalidFlag" },
-  3 : { message: "CardNotInHand" }
+  3 : { message: "CardNotInHand" },
+  4 : { message: "InvalidNick" },
+  5 : { message: "StaleTurn" }
 }
 
 /**

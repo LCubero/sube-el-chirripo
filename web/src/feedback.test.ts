@@ -60,8 +60,8 @@ it('skips all motion effects and applies the die face instantly under reduced mo
   const scene = { animate, append } as unknown as SVGSVGElement;
   animateMarker(scene, 1, 3);
   animateLandslide(scene);
-  animateSummit(scene, 5);
-  animateQuetzal(scene);
+  animateSummit(scene, 5, { animate } as unknown as HTMLElement);
+  animateQuetzal(scene, false);
   showDie(die, 'rolling');
   showDie(die, 6);
   expect(die.dataset.face).toBe('6');

@@ -1,9 +1,36 @@
 import type { Turn } from './bindings/src/index.js';
 import { camps, locale, t, trails } from './i18n.ts';
 
-export const startingHand: [number, number] = [0, 1];
-export const dealtCards = (hand: readonly number[]) => [...hand, 3];
-export const isPlayable = (hand: readonly number[], card: number) => card === 3 || hand.includes(card);
+import { campAtStep } from './route.ts';
+
+export const isPlayable = (hand: readonly number[], card: number) => hand.includes(card);
+export const isTrail = (id: number) => id < trails.length;
+const special = [
+  ['restCard', 'restTurn', 'noRisk', 'restEffect', 'rested'],
+  ['guideCard', 'freeTurn', 'guideEffect', 'guideDuration', 'guidePlayed'],
+  ['eraseCard', 'minusTurn', 'eraseEffect', 'eraseDuration', 'erasePlayed'],
+  ['bootsCard', 'restTurn', 'bootsEffect', 'bootsDuration', 'bootsPlayed'],
+] as const;
+
+export function riskPercent(id: number) {
+  return Math.round(100 / trails[id].denominator);
+}
+
+export function cardCopy(id: number, guide = false, bootsRemaining = 0) {
+  if (isTrail(id)) {
+    const boosted = bootsRemaining > 0;
+    const steps = id + 1 + Number(boosted);
+    const gain = t(steps === 1 ? 'oneStep' : 'steps', '+' + steps);
+    const risk = guide ? t('guidedRisk') : t('riskPercent', riskPercent(id));
+    const effect = t(guide ? 'guideShort' : trails[id].descends ? 'downRule' : 'stay');
+    const detail = [boosted && t('bootsBoost', gain), guide ? t('guidePlayed') : t(trails[id].descends ? 'trailDownDetail' : 'trailStayDetail')].filter(Boolean).join(' · ');
+    return { name: t(trails[id].name), lines: [gain, risk, effect, t('restTurn')], boosted, protected: guide, detail };
+  }
+  const [name, cost] = special[id - trails.length];
+  const effect = (['restShort', 'guideShort', 'eraseShort', 'bootsShort'] as const)[id - trails.length];
+  return { name: t(name), lines: [t('steps', '+0'), t('noRisk'), t(effect), t(cost)], boosted: false, protected: false,
+    detail: t((['cardRestDetail', 'cardGuideDetail', 'cardEraseDetail', 'cardBootsDetail'] as const)[id - trails.length]) };
+}
 export function averageTurns(turns: bigint, flags: number) {
   if (!flags) return t('empty');
   const divisor = BigInt(flags);
@@ -13,9 +40,9 @@ export function averageTurns(turns: bigint, flags: number) {
 }
 
 export function describeTurn(turn: Turn) {
-  if (turn.rested) return t('rested');
+  if (!isTrail(turn.card)) return t(special[turn.card - trails.length][4]);
   if (turn.summit) return t('roll', turn.roll, t('summit', turn.turns, turn.flags, turn.best));
-  const name = camps[turn.camp].name;
+  const name = camps[campAtStep(turn.camp)].name;
   const gain = turn.camp - turn.camp_before;
   const event = turn.landslide
     ? (gain < 0 ? t('slideDown', name) : t('slideStay', t(trails[turn.card].name), name))

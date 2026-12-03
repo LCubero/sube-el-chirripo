@@ -28,7 +28,11 @@ export async function getStats(player: string) {
   const active = expires_ledger > 0 && ledger.sequence <= expires_ledger;
   return {
     ...record.result,
-    hand: active ? hand : [0, 1] as [number, number],
+    hand,
+    rev: climb.result.rev,
+    guide: active && climb.result.guide,
+    erased: active && climb.result.erased,
+    bootsRemaining: active ? climb.result.boots : 0,
     expires_ledger: active ? expires_ledger : 0,
     camp: active ? camp : 0,
     minutes: active ? Math.ceil((expires_ledger - ledger.sequence) * 5 / 60) : null,

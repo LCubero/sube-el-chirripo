@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { Keypair, Networks } from '@stellar/stellar-sdk';
+import { Keypair, Networks, TransactionBuilder, scValToNative } from '@stellar/stellar-sdk';
+import { Client } from '../src/bindings/src/index.js';
+import { contractId, networkPassphrase, rpcUrl } from '../src/config.ts';
 
 const camps = ['San Gerardo', 'Llano Bonito', 'Monte Sin Fe', 'Cuesta de los Arrepentidos',
   'Base Crestones', 'Valle de los Conejos', 'Cumbre del Chirripó'];
@@ -11,15 +13,19 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
   let address: string;
   try { address = Keypair.fromSecret(secret).publicKey(); }
   catch { throw new Error('E2E_SECRET is not a valid Stellar secret.'); }
+  const reader = new Client({ contractId, networkPassphrase, rpcUrl });
+  const readClimb = async () => (await reader.climb({ player: address })).result;
+  const playedRevisions: bigint[] = [];
   const shortAddress = `${address.slice(0, 4)}…${address.slice(-4)}`;
   const banner = page.locator('#banner-title');
+  const intro = page.locator('#intro');
   const trail = (n: number) => page.locator(`[data-card="${n}"]`);
   const cards = page.locator('#hand [data-card]');
-  const open = (id: string) => page.locator('[data-open="' + id + '"]').click();
+  const open = (id: string) => page.locator('.menu [data-open="' + id + '"]').click();
   const close = () => page.keyboard.press('Escape');
   async function preferred() {
-    for (const index of [2, 1, 0]) if (await trail(index).count()) return index;
-    throw new Error('No trail card in the hand');
+    for (const index of [4, 6, 5, 2, 1, 0, 3]) if (await trail(index).count()) return index;
+    throw new Error('No card in the hand');
   }
   const submissions = { attempted: 0, confirmed: 0 };
   const browserErrors: string[] = [];
@@ -27,7 +33,18 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
   const started = Date.now();
   page.on('request', request => {
     if (request.method() === 'POST' && new URL(request.url()).origin === 'https://soroban-testnet.stellar.org'
-        && /"method"\s*:\s*"sendTransaction"/.test(request.postData() ?? '')) submissions.attempted++;
+        && /"method"\s*:\s*"sendTransaction"/.test(request.postData() ?? '')) {
+      submissions.attempted++;
+      const { params } = request.postDataJSON();
+      const tx = TransactionBuilder.fromXDR(params.transaction, networkPassphrase);
+      const op = tx.operations[0];
+      if (op?.type === 'invokeHostFunction' && op.func.type === 'hostFunctionTypeInvokeContract') {
+        // This SDK decodes the host function as a plain object: { type, invokeContract: { functionName, args } }.
+        const call = op.func.invokeContract;
+        const name = new TextDecoder().decode(call.functionName.bytes);
+        if (name === 'play') playedRevisions.push(BigInt(scValToNative(call.args[2])));
+      }
+    }
   });
   page.on('console', message => {
     if (message.type() !== 'error') return;
@@ -54,14 +71,22 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
 
   const controls = async (enabled: boolean) => {
     await expect(cards).toHaveCount(3);
+    const ids = await cards.evaluateAll(nodes => nodes.map(node => Number(node.getAttribute('data-card'))));
+    expect(new Set(ids).size).toBe(3);
+    expect(ids.every(id => Number.isInteger(id) && id >= 0 && id <= 6)).toBe(true);
     for (const button of await cards.all()) {
       if (enabled) await expect(button).toBeEnabled();
       else await expect(button).toBeDisabled();
     }
   };
-  async function connect() {
-    await open('wallet');
-    await page.locator('#connect').click();
+  async function connect(fromIntro = false) {
+    if (fromIntro) {
+      await intro.getByRole('button', { name: 'Conectar con Varial' }).click();
+    } else {
+      await open('wallet');
+      await page.locator('#connect').click();
+    }
+    await expect(intro).toBeHidden();
     await expect(banner).toHaveText('Billetera conectada.');
     await controls(true);
   }
@@ -75,57 +100,82 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
     return Number(await stat.textContent());
   }
   async function play(index: number) {
-    const previousCamp = camps.indexOf(await page.locator('#camp').innerText());
-    expect(previousCamp).toBeGreaterThanOrEqual(0);
+    const marker = page.locator('[data-marker]');
+    const previous = Number(await marker.getAttribute('data-step'));
+    const guide = (await page.locator('#bonus-guide').textContent()) === 'Guía activa';
+    const boots = (await page.locator('#bonus-boots').textContent()) !== 'Botas 0 turnos';
+    const { rev } = await readClimb();
+    const playedCount = playedRevisions.length;
+    if (index < 3) {
+      await expect(trail(index).locator('.card-gain')).toHaveText('+' + (index + 1 + Number(boots)) + (index === 0 && !boots ? ' paso' : ' pasos'));
+      await expect(trail(index).locator('.card-risk')).toHaveText(guide ? 'Riesgo de derrumbe 0 % (Guía)' : 'Riesgo de derrumbe ' + [17, 33, 50][index] + ' %');
+    } else if (index === 3) await expect(trail(index).locator('.card-risk')).toHaveText('Sin riesgo');
     const previousTurns = await numericStat('turns');
     const flags = await numericStat('flags');
     const before = submissions.attempted;
     await trail(index).click();
-    await controls(false);
     const outcome = page.locator('#banner');
     await expect(outcome).toHaveAttribute('data-tone', /^(safe|danger|summit)$/, { timeout: 60_000 });
     await controls(true);
-    if (index === 3) {
-      await expect(banner).toHaveText('Campamento listo · Tiempo renovado');
-      await expect(page.locator('#camp')).toHaveText(camps[previousCamp]);
-      await expect(page.locator('[data-marker]')).toHaveAttribute('data-camp', String(previousCamp));
-      await expect(page.locator('#turns')).toHaveText(String(previousTurns + 1));
-      expect(submissions.attempted - before).toBe(1);
-      submissions.confirmed++;
-      return false;
-    }
-    const rollPrefix = /^Dado: ([1-6]) · /;
-    await expect(banner).toHaveText(rollPrefix);
-    expect(submissions.attempted - before, 'RPC submissions for one turn').toBe(1);
+    expect(submissions.attempted - before, 'RPC submissions for one card').toBe(1);
     submissions.confirmed++;
+    expect(playedRevisions.slice(playedCount)).toEqual([rev]);
+
     const result = await banner.innerText();
-    const roll = Number(result.match(rollPrefix)?.[1]);
-    const slide = roll <= index + 1;
-    const summit = await outcome.getAttribute('data-tone') === 'summit';
-    if (summit) {
-      expect(slide, 'summit requires a safe roll').toBe(false);
-      expect(previousCamp + index + 1, 'camp reachable with the selected trail').toBeGreaterThanOrEqual(6);
-      expect(result).toContain(`¡Cumbre en ${previousTurns + 1} turnos! Plantaste tu bandera #${flags + 1}`);
-      await expect(page.locator('#flags')).toHaveText(String(flags + 1));
-      await expect(page.locator('#camp')).toHaveText(camps[0]);
-      await expect(page.locator('[data-marker]')).toHaveAttribute('data-camp', '0');
-      await expect(page.locator('#turns')).toHaveText('0');
+    let next = previous;
+    let turns = previousTurns + 1;
+    if (index >= 3) {
+      const prefix = ['Campamento listo', 'Guía listo', 'Borrar usado', 'Botas listas'];
+      expect(result.startsWith(prefix[index - 3])).toBe(true);
+      if (index === 4) {
+        turns = previousTurns;
+        await expect(page.locator('#bonus-guide')).toHaveText('Guía activa');
+      }
+      if (index === 5) {
+        turns = Math.max(0, previousTurns - 1);
+        await expect(page.locator('#bonus-erased')).toHaveText('Borrar usado');
+      }
+      if (index === 6) await expect(page.locator('#bonus-boots')).toHaveText('Botas 3 turnos');
     } else {
-      const camp = slide ? Math.max(0, previousCamp - Number(index === 2)) : previousCamp + index + 1;
-      expect(camp, 'non-summit camp').toBeLessThan(6);
-      expect(result).toContain(slide ? 'Derrumbe' : '¡Sendero seguro!');
-      expect(result).toContain(camps[camp]);
-      await expect(page.locator('#camp')).toHaveText(camps[camp]);
-      await expect(page.locator('[data-marker]')).toHaveAttribute('data-camp', String(camp));
-      await expect(page.locator('#turns')).toHaveText(String(previousTurns + 1));
-      await expect(page.locator('#flags')).toHaveText(String(flags));
+      const rollPrefix = /^Dado: ([1-6]) · /;
+      expect(result).toMatch(rollPrefix);
+      const roll = Number(result.match(rollPrefix)?.[1]);
+      const slide = !guide && roll <= index + 1;
+      next = slide ? Math.max(0, previous - Number(index === 2)) : Math.min(12, previous + index + 1 + Number(boots));
     }
+    const summit = next === 12;
+    if (summit) {
+      expect(result).toContain(`¡Cumbre en ${turns} turnos! Plantaste tu bandera #${flags + 1}`);
+      await expect(outcome).toHaveAttribute('data-tone', 'summit');
+    }
+    const step = next;
+    await expect(page.locator('#flags')).toHaveText(String(flags + Number(summit)));
+    await expect(page.locator('#turns')).toHaveText(String(summit ? 0 : turns));
+    await expect(page.locator('#camp')).toHaveText(camps[Math.floor(step / 2)]);
+    await expect(page.locator('#step-count')).toHaveText(`Paso ${step} de 12`);
+    await expect(marker).toHaveAttribute('data-step', String(step));
     return summit;
   }
 
   try {
     await step('01-connect-language-theme', async () => {
       await page.goto('./');
+      await expect(intro).toBeVisible();
+      const ranking = intro.getByRole('button', { name: 'Ver ranking', exact: true });
+      await ranking.click();
+      await expect(page.locator('#panel-ranking')).toBeVisible();
+      await close();
+      await expect(ranking).toBeFocused();
+      await expect(intro).toBeVisible();
+      await expect(page.locator('#address')).toBeHidden();
+      await controls(false);
+      const next = intro.getByRole('button', { name: 'Siguiente' });
+      await next.focus();
+      await page.keyboard.press('End');
+      await expect(intro.getByRole('heading', { name: 'Llega a la cumbre' })).toBeVisible();
+      await expect(next).toBeFocused();
+      await page.keyboard.press('Home');
+      await expect(intro.getByRole('heading', { name: 'Elige una carta' })).toBeVisible();
       const root = page.locator('html');
       const theme = page.locator('#theme');
       const rules = page.getByRole('button', { name: 'Cómo se juega' });
@@ -153,7 +203,8 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await page.reload();
       await expect(root).toHaveAttribute('data-theme', 'light');
       await expect(theme).toHaveAttribute('aria-pressed', 'false');
-      await connect();
+      await expect(intro).toBeVisible();
+      await connect(true);
     });
     await step('02-trails-summit-leaderboard', async () => {
       await open('statistics');
@@ -161,24 +212,87 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const rests = await numericStat('stat-rests');
       const flags = await numericStat('stat-flags');
       await close();
-      await expect(page.locator('#hand [data-card="3"]')).toContainText('+1 turno');
-      await play(3);
       let reached = false;
-      let played = 1;
-      while (!reached && played < 40) {
-        reached = await play(await preferred());
-        played++;
+      let paid = 0;
+      let camped = 0;
+      for (let played = 0; !reached && played < 40; played++) {
+        const index = await preferred();
+        if (index === 3) {
+          await expect(trail(3)).toContainText('+1 turno');
+          camped++;
+        }
+        if (index !== 4 && index !== 5) paid++;
+        reached = await play(index);
       }
-      expect(reached, 'reach a summit in no more than 40 turns').toBe(true);
+      expect(reached, 'reach a summit in no more than 40 card plays').toBe(true);
+      const summit = page.getByRole('dialog', { name: '¡Llegaste a la cumbre!' });
+      await expect(summit).toBeVisible();
+      await summit.getByRole('button', { name: 'Siguiente subida' }).click();
+      await expect(summit).toBeHidden();
+      await expect(page.locator('#hand')).toBeFocused();
+      await expect(page.locator('#step-count')).toHaveText('Paso 0 de 12');
+      await controls(true);
+      expect(await cards.evaluateAll(nodes => nodes.map(node => Number(node.getAttribute('data-card'))))).toEqual((await readClimb()).hand);
       await open('statistics');
-      expect(await numericStat('stat-turns_total')).toBe(initial + played);
-      expect(await numericStat('stat-rests')).toBe(rests + 1);
+      expect(await numericStat('stat-turns_total')).toBe(initial + paid);
+      expect(await numericStat('stat-rests')).toBe(rests + camped);
       expect(await numericStat('stat-flags')).toBe(flags + 1);
       await expect(page.locator('#stat-best')).toHaveText(/^\d+ turnos$/);
-      await close();
+      const nick = `QA ${Date.now().toString(36)}`;
+      const before = submissions.attempted;
+      await page.locator('#nick').fill('Ñandú');
+      await page.locator('#save-nick').click();
+      await expect(page.locator('#nick')).toHaveAttribute('aria-invalid', 'true');
+      expect(submissions.attempted).toBe(before);
+      await page.locator('#nick').fill(`  ${nick}  `);
+      await page.locator('#save-nick').click();
+      await expect(banner).toHaveText('Apodo guardado.', { timeout: 60_000 });
+      await controls(true);
+      expect(submissions.attempted - before).toBe(1);
+      submissions.confirmed++;
       await open('ranking');
       const row = page.locator('#board-rows tr').filter({ hasText: shortAddress });
+      await expect(row.getByText(nick, { exact: true })).toBeVisible();
       await expect(row.getByText('Tú', { exact: true })).toBeVisible();
+      await close();
+    });
+    await step('02b-abandon', async () => {
+      const abandon = page.locator('#abandon');
+      await expect(abandon).toBeDisabled();
+      const opening = (await readClimb()).hand;
+      const info = page.locator('.card-info').first();
+      const beforeInfo = submissions.attempted;
+      await info.click();
+      await expect(page.locator('#panel-card')).toBeVisible();
+      await close();
+      await expect(info).toBeFocused();
+      expect(submissions.attempted).toBe(beforeInfo);
+      await play(await preferred());
+      await expect(abandon).toBeEnabled();
+      await open('statistics');
+      const falls = await numericStat('stat-falls');
+      const flags = await numericStat('stat-flags');
+      const best = await page.locator('#stat-best').innerText();
+      await close();
+      const before = submissions.attempted;
+      await abandon.click();
+      const confirmation = page.getByRole('dialog', { name: 'Abandonar subida' });
+      await expect(confirmation).toContainText('misma primera mano');
+      await close();
+      expect(submissions.attempted).toBe(before);
+      await abandon.click();
+      await confirmation.getByRole('button', { name: 'Abandonar subida' }).click();
+      await expect(banner).toHaveText('Volviste al inicio. Puedes empezar otra subida.', { timeout: 60_000 });
+      await controls(true);
+      expect(submissions.attempted - before).toBe(1);
+      submissions.confirmed++;
+      await expect(abandon).toBeDisabled();
+      await expect(page.locator('#step-count')).toHaveText('Paso 0 de 12');
+      expect((await readClimb()).hand).toEqual(opening);
+      await open('statistics');
+      expect(await numericStat('stat-falls')).toBe(falls + 1);
+      expect(await numericStat('stat-flags')).toBe(flags);
+      await expect(page.locator('#stat-best')).toHaveText(best);
       await close();
     });
     await step('03-flag', async () => {

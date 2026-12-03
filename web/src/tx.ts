@@ -7,21 +7,28 @@ function checkFee(resourceFee: bigint) {
   if (BigInt(BASE_FEE) + resourceFee > MAX_TOTAL_FEE_STROOPS) throw new TxError('feeTooHigh', 'FEE_CAP');
 }
 
+export const REFUNDABLE_BUFFER_STROOPS = 2_000_000n;
+
 export type ResourceBudget = { instructions: number; diskReadBytes: number; writeBytes: number; fee: bigint };
 export function resourceMargin(budget: ResourceBudget): ResourceBudget {
   return {
     instructions: Math.ceil(budget.instructions * 1.25),
     diskReadBytes: Math.ceil((budget.diskReadBytes + 2048) * 1.25),
     writeBytes: Math.ceil((budget.writeBytes + 1024) * 1.5),
-    fee: (budget.fee * 3n + 1n) / 2n,
+    // The simulation may take a non-summit branch while the real play reaches the summit and
+    // grows the leaderboard, which needs more refundable rent. Unused resource fee is refunded,
+    // so a fixed 0.2 XLM buffer (still far under the 2 XLM cap) keeps summit plays from failing.
+    fee: (budget.fee * 3n + 1n) / 2n + REFUNDABLE_BUFFER_STROOPS,
   };
 }
 
 export type TxStep = 'preparing' | 'signature' | 'sending' | 'confirming';
-export type TxAction = { method: 'play'; player: string; card: number }
-  | { method: 'set_flag'; player: string; style: number };
+export type TxAction = { method: 'play'; player: string; card: number; expected: bigint }
+  | { method: 'set_flag'; player: string; style: number }
+  | { method: 'set_nick'; player: string; nick: string }
+  | { method: 'abandon'; player: string };
 type TxIssue = 'unfunded' | 'restoreRequired' | 'simulationFailed' | 'resourceFailed'
-  | 'pending' | 'expired' | 'feeTooHigh' | 'invalidTrail' | 'invalidFlag' | 'cardNotInHand' | 'unconfirmed';
+  | 'pending' | 'expired' | 'feeTooHigh' | 'invalidTrail' | 'invalidFlag' | 'invalidNick' | 'cardNotInHand' | 'staleTurn' | 'unconfirmed';
 export class TxError extends Error {
   constructor(readonly key: TxIssue, readonly code: string, readonly hash?: string) { super(code); }
 }
@@ -50,12 +57,16 @@ function classify(events: xdr.DiagnosticEvent[] | undefined, reason: string, fal
       const error = item.value;
       budgetError ||= error.type === 'sceBudget';
       if (error.type === 'sceContract') {
+        if (error.value === 5) return 'staleTurn';
+        if (error.value === 4) return 'invalidNick';
         if (error.value === 3) return 'cardNotInHand';
         if (error.value === 1) return 'invalidTrail';
         if (error.value === 2) return 'invalidFlag';
       }
     }
   }
+  if (/Error\(Contract,\s*#5\)/.test(reason)) return 'staleTurn';
+  if (/Error\(Contract,\s*#4\)/.test(reason)) return 'invalidNick';
   if (/Error\(Contract,\s*#3\)/.test(reason)) return 'cardNotInHand';
   if (/Error\(Contract,\s*#1\)/.test(reason)) return 'invalidTrail';
   if (/Error\(Contract,\s*#2\)/.test(reason)) return 'invalidFlag';
@@ -106,6 +117,10 @@ export function confirmationFailure(result: rpc.Api.GetFailedTransactionResponse
 }
 
 export function decodeReturn<M extends TxAction['method']>(client: Client, method: M, value: xdr.ScVal) {
+  if (method === 'abandon') {
+    client.spec.funcResToNative(method, value); // Validate the void ABI result.
+    return null as (M extends 'play' ? Turn : null);
+  }
   return client.spec.funcResToNative(method, value).unwrap() as (M extends 'play' ? Turn : null);
 }
 
