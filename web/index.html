@@ -97,19 +97,30 @@
 </section>
 </section>
 <section class="stats" data-label="stats">
-<div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-mountain"/></svg><div class="stat-content"><span class="stat-label" data-msg="camp"></span><strong class="stat-value camp" id="camp"></strong><span class="stat-detail" id="altitude"></span><span class="stat-detail" id="step-count"></span></div></div>
-<div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-clock"/></svg><div class="stat-content"><span class="stat-label" data-msg="time"></span><strong class="stat-value" id="time"></strong></div></div>
+<header class="place"><div><span id="camp"></span> <span id="altitude"></span></div><h2 id="step-count"></h2></header>
+<div class="climb-hud">
 <div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-counter"/></svg><div class="stat-content"><span class="stat-label" data-msg="turns"></span><strong class="stat-value" id="turns"></strong></div></div>
+<div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-clock"/></svg><div class="stat-content"><span class="stat-label" data-msg="time"></span><strong class="stat-value" id="time"></strong></div></div>
+<div class="stat effects" aria-live="polite"><span class="stat-label" data-msg="activeEffects"></span><div class="effect-values"><span class="bonus"><svg aria-hidden="true"><use href="#i-check"/></svg><span id="bonus-guide"></span></span><span class="bonus"><svg aria-hidden="true"><use href="#i-boots"/></svg><span id="bonus-boots"></span></span><span class="bonus"><svg aria-hidden="true"><use href="#i-counter"/></svg><span id="bonus-erased"></span></span><span id="bonus-none" data-msg="noEffects"></span></div></div>
+</div>
+<div class="climb-record">
 <div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-flag"/></svg><div class="stat-content"><span class="stat-label" data-msg="flags"></span><strong class="stat-value" id="flags"></strong></div></div>
 <div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-trophy"/></svg><div class="stat-content"><span class="stat-label" data-msg="best"></span><strong class="stat-value" id="best"></strong></div></div>
 <div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-bird"/></svg><div class="stat-content"><span class="stat-label" data-msg="quetzals"></span><strong class="stat-value" id="quetzals"></strong></div></div>
-<div class="climb-bonuses" aria-live="polite"><span class="bonus"><svg aria-hidden="true"><use href="#i-check"/></svg><span id="bonus-guide"></span></span><span class="bonus"><svg aria-hidden="true"><use href="#i-boots"/></svg><span id="bonus-boots"></span></span><span class="bonus"><svg aria-hidden="true"><use href="#i-counter"/></svg><span id="bonus-erased"></span></span><span class="bonus"><svg aria-hidden="true"><use href="#i-bird"/></svg><span id="bonus-shiny"></span></span></div>
+<span class="bonus"><svg aria-hidden="true"><use href="#i-bird"/></svg><span id="bonus-shiny"></span></span>
+</div>
 </section>
 <div id="scene" class="map-space" aria-hidden="true"></div>
 <section class="dock" data-label="choose">
 <div class="recovery-warning" id="recovery-warning" hidden><p data-msg="recoveryWarning"></p><a class="icon-action" id="tx-explorer" target="_blank" rel="noopener noreferrer"><span data-msg="explorer"></span><svg aria-hidden="true"><use href="#i-external"/></svg></a><button class="icon-action" type="button" id="recheck"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span data-msg="recheck"></span></button></div>
 <div class="banner" id="banner" data-tone="info" role="status" aria-live="polite" aria-atomic="true"><span class="banner-icons" aria-hidden="true"><svg class="banner-symbol"><use id="banner-icon" href="#i-info"/></svg><svg id="die" class="banner-symbol" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="7" r="1.7" fill="currentColor" data-pip="23456"/><circle cx="17" cy="17" r="1.7" fill="currentColor" data-pip="23456"/><circle cx="12" cy="12" r="1.7" fill="currentColor" data-pip="135"/><circle cx="17" cy="7" r="1.7" fill="currentColor" data-pip="456"/><circle cx="7" cy="17" r="1.7" fill="currentColor" data-pip="456"/><circle cx="7" cy="12" r="1.7" fill="currentColor" data-pip="6"/><circle cx="17" cy="12" r="1.7" fill="currentColor" data-pip="6"/></svg></span><strong id="banner-title"></strong><div class="banner-body"><span id="sighting" class="sighting" hidden><svg aria-hidden="true"><use href="#i-bird"/></svg><span id="sighting-text"></span></span><span id="banner-detail"></span><a id="friendbot" data-msg="friendbot" hidden></a></div></div>
+<header class="hand-heading"><p class="eyebrow" data-msg="yourHand"></p><h2 data-msg="choose"></h2></header>
 <div class="trails" id="hand" tabindex="-1" role="group" data-label="choose"></div>
+<div class="hand-controls">
+<p id="selection-summary" role="status"></p>
+<button id="play-card" type="button" data-msg="playCard" aria-describedby="selection-summary" disabled></button>
+<button id="detail-card" type="button" data-msg="detailCard" data-open="card" aria-haspopup="dialog" disabled></button>
+</div>
 </section>
 </main>
 <template id="card-templates">

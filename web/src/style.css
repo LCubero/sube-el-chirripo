@@ -389,21 +389,40 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .session .logout { padding: 0; }
   .session .logout span { display: none; }
 }
-.stats { display: grid; grid-template-columns: minmax(0,2.1fr) repeat(5,minmax(0,1fr)); gap: 8px; padding: 8px; }
-.stat { display: flex; gap: 8px; align-items: flex-start; min-width: 0; padding: 6px 8px; background: var(--panel); }
-.stat-icon { width: 20px; height: 20px; flex: none; color: var(--accent); }
-.stat-content { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
-.stat-label,.stat-detail { font-size: 14px; }
-.stat-label { display: block; white-space: nowrap; }
+.stats {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: 8px; padding: 10px;
+  background: var(--paint-plate); color: var(--paint-text); border-color: var(--paint-edge);
+  border-radius: var(--paint-frame-radius); box-shadow: var(--paint-plate-shadow);
+}
+.place { align-self: center; color: var(--paint-gold); font: 700 16px var(--paint-display-font); }
+#altitude { color: var(--paint-text-muted); font: 400 12px system-ui; white-space: nowrap; }
+#step-count,.hand-heading h2 { margin: 0; font: 700 clamp(23px, 3vw, 34px)/1.15 var(--paint-display-font); }
+#step-count { color: var(--paint-text); font-variant-numeric: tabular-nums; }
+.climb-hud,.climb-record {
+  display: grid; gap: 4px 8px; align-items: start; padding: 8px;
+  background: var(--paint-text-plate); border: 1px solid var(--paint-edge); border-radius: var(--paint-plate-radius);
+}
+.climb-hud { grid-template-columns: minmax(0, .65fr) minmax(0, .95fr) minmax(0, 1.4fr); }
+.climb-record { grid-column: 1 / -1; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: center; }
+.stat { display: flex; gap: 6px; min-width: 0; }
+.stat-icon { width: 18px; height: 18px; flex: none; color: var(--paint-gold); }
+.stat-content { min-width: 0; }
+.stat-label { display: block; font-size: 12px; color: var(--paint-text-muted); }
 .stat-value { font-variant-numeric: tabular-nums; }
-.stat-value.camp { color: var(--accent); }
-.stat-detail { margin-inline-start: 4px; }
-#step-count { display: block; margin-inline-start: 0; font-variant-numeric: tabular-nums; }
-.climb-bonuses { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); text-align: center;
-  align-items: center; min-height: 38px; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--accent); }
+.effects { display: block; }
+.effect-values { display: grid; align-content: start; min-block-size: 3lh; color: var(--paint-aqua); }
+.effect-values,.climb-record .bonus { font-size: 12px; font-variant-numeric: tabular-nums; }
 .dock { width: min(100%,850px); justify-self: center; align-self: end; padding: 10px 10px 14px; display: grid; gap: 15px;
   /* Let the mountain show through; cards and banner keep their solid panels. */
-  background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(6px); }
+  background: color-mix(in srgb, var(--paint-ink) 72%, transparent); backdrop-filter: blur(6px);
+  border-color: var(--paint-edge); box-shadow: var(--paint-plate-shadow); }
+.hand-heading,.hand-controls { text-align: center; padding: 8px; border-radius: var(--paint-plate-radius);
+  color: var(--paint-text); background: var(--paint-text-plate); }
+.hand-heading .eyebrow,.hand-heading h2 { color: var(--paint-gold); }
+.hand-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; justify-self: center; width: min(100%, 517px); }
+#selection-summary { grid-column: 1 / -1; margin: 0; min-block-size: 2lh; align-content: center; font-size: 14px; }
+.hand-controls button { min-height: 44px; padding: 4px; font: 700 16px var(--paint-display-font); }
+#play-card:not(:disabled) { background: var(--paint-aqua); color: var(--paint-text-plate); border-color: var(--paint-aqua); box-shadow: none; }
 .banner { display: grid; grid-template-columns: 21px auto 21px; justify-content: center; align-content: center; text-align: center; gap: 0 8px; align-items: center; padding: 8px;
   min-height: 74px; border: 1px solid var(--line); background: var(--panel); }
 .banner-body { grid-column: 2; }
@@ -415,22 +434,19 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @supports (width: round(down, 10px, 1px)) {
   .trails { grid-template-columns: repeat(3,round(down,calc((100% - 16px) / 3),1px)); justify-content: center; }
 }
-.card-slot { display: grid; grid-template-rows: minmax(0,1fr) 44px; width: 100%; min-width: 0; aspect-ratio: 5 / 7;
-  /* Keep the 44px detail row and wrapped copy readable at the narrowest width. */
-  min-block-size: 142px;
-  border-radius: 15px; background: var(--panel); }
+.card-slot { display: grid; width: 100%; min-width: 0; aspect-ratio: 5 / 7;
+  min-block-size: 142px; border-radius: 15px; background: var(--panel); }
 button.trail { display: grid; text-align: center; padding: clamp(2px,.55vw,8px) 2px 0; min-width: 0; min-height: 0;
-  border-radius: 15px 15px 0 0; --depth: 0px;
+  border-radius: 15px; --depth: 0px;
   --risk: var(--niebla); --control-ink: var(--nube); --face: var(--roca); --face-end: var(--granito-noche); --frame: var(--risk); }
 button.trail[data-card="0"] { --face: var(--roca); --face-end: var(--granito-noche); --risk: var(--frailejon); --frame: var(--risk); }
 button.trail[data-card="1"] { --face: var(--madera-rotulo); --face-end: var(--granito-noche); --risk: var(--ocre-rotulo); --frame: var(--risk); }
 button.trail[data-card="2"] { --face: var(--danger-bg); --face-end: var(--granito-noche); --risk: var(--tierra); --frame: var(--risk); }
 :root[data-theme="light"] button.trail[data-card="2"]:not(:disabled) { --face: var(--madera-rotulo); }
 button.trail { grid-area: 1 / 1; position: relative; backface-visibility: hidden; }
-.card-info { grid-area: 2 / 1; }
 /* Hidden except while it covers the card; while visible it forwards taps to the card (main.ts). */
 .card-back { grid-area: 1 / 1; z-index: 1; display: grid; place-items: center; visibility: hidden; cursor: pointer;
-  border: 1px solid var(--button-frame); border-radius: 15px 15px 0 0;
+  border: 1px solid var(--button-frame); border-radius: 15px;
   background: var(--panel); color: var(--accent); opacity: 0; backface-visibility: hidden; }
 .card-back svg { width: 62%; max-width: 88px; }
 button.trail:disabled { --face: var(--button-muted-face); --face-end: var(--button-muted-face);
@@ -440,7 +456,9 @@ button.trail.picked { transform: translateY(-3px); }
 .trail-art { display: none; }
 .trail-name { display: block; font-size: clamp(12px,2.75vw,16px); }
 button.trail.rare { outline: 1px solid var(--ocre-rotulo); outline-offset: -3px; }
-button.trail.rare:focus-visible { outline-offset: 2px; }
+button.trail[aria-pressed="true"] { outline: 3px solid var(--paint-aqua); outline-offset: 1px; }
+button.trail:focus-visible { outline: 2px solid var(--paint-gold); outline-offset: 1px; }
+button.trail[aria-pressed="true"]:focus-visible { outline-offset: 2px; box-shadow: inset 0 0 0 3px var(--paint-aqua); }
 /* Keep foil inside the frame and outside the readable face copy. */
 button.trail.rare::after { content: ''; position: absolute; inset: 14% 3px;
   pointer-events: none; opacity: 0;
@@ -459,11 +477,7 @@ button.trail > span { display: grid; grid-template-rows: auto minmax(0,1fr); min
 .bonus svg { width: 14px; height: 14px; vertical-align: middle; margin-inline-end: 2px; }
 .card-highlight { color: var(--ocre-rotulo); font-weight: 750; }
 .card-cost { border-top: 1px solid var(--line); padding-block: 2px 4px; }
-button.card-info { justify-self: center; width: 44px; height: 44px; min-height: 44px; padding: 0; --depth: 0px;
-  background: var(--panel); box-shadow: none; border-color: transparent; color: var(--ink); }
-.card-info:focus-visible { outline-offset: -3px; }
-.bonus { line-height: 14px; }
-.bonus svg { color: var(--accent); }
+.bonus svg { color: var(--paint-gold); }
 .banner .sighting:not([hidden]) { justify-content: center; }
 .sighting.shiny,.shiny-bird { color: var(--ocre-rotulo); }
 :root[data-theme="light"] .sighting.shiny { color: var(--accent); }
@@ -561,7 +575,9 @@ dialog::backdrop { background: #13181ab8; }
   :root[data-panel="left"] .game:not(.show-intro) > .stats {
     grid-column: 1; grid-row: 2 / 4; grid-template-columns: minmax(0, 1fr); align-self: start;
   }
-  :root[data-panel="left"] .climb-bonuses { grid-template-columns: 1fr; text-align: start; padding: 4px 8px; }
+  :root[data-panel="left"] .climb-record { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  :root[data-panel="left"] .climb-hud { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  :root[data-panel="left"] .effects { grid-column: 1 / -1; }
   :root[data-panel="left"] .map-space { grid-column: 2; grid-row: 2; }
   /* Same axis as the top layout: span the whole game and keep a margin as wide as the rail on both sides. */
   :root[data-panel="left"] .dock { grid-column: 1 / -1; grid-row: 3; width: min(100% - 440px, 850px); }
@@ -574,18 +590,9 @@ dialog::backdrop { background: #13181ab8; }
   .top > .brand { grid-area: 1 / 1; }
   .top > .session { grid-area: 1 / 2; }
   .top > .menu { grid-area: 2 / 1 / 3 / -1; justify-self: stretch; }
-  .stats { grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .stat { padding: 4px; }
+  .stats { grid-template-columns: minmax(0,1fr); }
   .dock { padding: 8px 8px 12px; }
   dialog { width: 100%; max-width: none; margin: auto 0 0; max-height: 90svh; border-radius: 14px 14px 0 0; }
-}
-@media (max-width: 480px) {
-  .stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .stat:has(#camp) { grid-column: 1 / -1; }
-  .stat:has(#flags) { display: none; }
-  .stat-content { overflow-wrap: normal; hyphens: none; }
-  #camp { white-space: nowrap; }
-  #altitude { display: inline-block; white-space: nowrap; }
 }
 @media (max-width: 350px) {
   .top { padding-inline: 7px; }

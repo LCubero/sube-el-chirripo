@@ -1,5 +1,6 @@
 import { averageTurns, cardCopy, describeTurn, isPlayable, isTrail, riskPercent, turnCues } from './cards.ts';
 import './style.css';
+import { HandSelection } from './selection.ts';
 import { campAtStep, SUMMIT_STEP, validateNick } from './route.ts';
 import type { Turn } from './bindings/src/index.js';
 import { contractId } from './config.ts';
@@ -61,24 +62,20 @@ const friendbot = el<HTMLAnchorElement>('friendbot');
 const handDock = el('hand');
 const buttons = [...el<HTMLTemplateElement>('card-templates').content.querySelectorAll<HTMLButtonElement>('[data-card]')];
 let inspectedCard: number | undefined;
-const cardSlots = buttons.map((button, id) => {
+const selection = new HandSelection();
+const playCard = el<HTMLButtonElement>('play-card');
+const detailCard = el<HTMLButtonElement>('detail-card');
+const cardSlots = buttons.map(button => {
   const slot = document.createElement('div');
   slot.className = 'card-slot';
-  const info = document.createElement('button');
-  info.type = 'button';
-  info.className = 'card-info';
-  info.dataset.open = 'card';
-  info.setAttribute('aria-haspopup', 'dialog');
-  info.textContent = 'ⓘ';
-  info.addEventListener('click', () => { inspectedCard = id; showCardDetail(); });
   const back = document.createElement('div');
   back.className = 'card-back';
   back.setAttribute('aria-hidden', 'true');
   back.innerHTML = '<svg viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 35 16 24 21 27 28 13 36 11 42 23 47 21 60 35Z"/><path d="M12 41h40M26 35l9-8-5-4 6-12"/><circle cx="49" cy="10" r="3" fill="currentColor" stroke="none"/></svg>';
-  slot.append(button, info, back);
-  // A tap during the flip lands on the back: play the card as if the front was tapped.
+  slot.append(button, back);
+  // A tap during the flip selects the card just like a tap on the front.
   back.addEventListener('click', () => button.click());
-  return { slot, info };
+  return slot;
 });
 let shownHand = '';
 let dealPending = false;
@@ -207,10 +204,6 @@ function showCardCopy() {
   for (const [id, button] of buttons.entries()) {
     const copy = cardCopy(id, lastStats?.guide, lastStats?.bootsRemaining);
     button.querySelector('.trail-name')!.textContent = copy.name;
-    const label = t('cardInfo', copy.name);
-    const { info } = cardSlots[id];
-    info.setAttribute('aria-label', label);
-    info.title = label;
     button.querySelector('.trail-mobile')!.replaceChildren(...copy.lines.map((value, i) => {
       const span = document.createElement('span');
       span.className = ['card-gain', 'card-risk', 'card-effect', 'card-cost'][i];
@@ -239,7 +232,7 @@ function renderHand() {
   const ids = currentHand();
   if (shownHand === ids.join() && !dealPending) return;
   shownHand = ids.join();
-  handDock.replaceChildren(...ids.map(id => cardSlots[id].slot));
+  handDock.replaceChildren(...ids.map(id => cardSlots[id]));
   if (dealPending) {
     handDock.classList.remove('deal');
     void handDock.offsetWidth;
@@ -292,6 +285,7 @@ function syncControls() {
   el('address').classList.toggle('wrong', Boolean(player && !testnet));
   el('address').textContent = player ? shorten(player) : '';
   renderHand();
+  selection.update(currentHand(), handVerified ? lastStats?.rev : undefined);
   el<HTMLButtonElement>('abandon').disabled = el<HTMLButtonElement>('confirm-abandon').disabled =
     pending || !player || !testnet || !handVerified || !lastStats?.expires_ledger;
   el<HTMLButtonElement>('next-climb').disabled = pending;
@@ -299,6 +293,7 @@ function syncControls() {
     button.disabled = pending || !player || !testnet || !handVerified || !lastStats || !isPlayable(currentHand(), card);
     button.classList.toggle('picked', pending && picked === card);
   }
+  showSelection();
   nickInput.disabled = saveNick.disabled = pending || !player || !testnet || !lastStats;
   if (!nickEdited) nickInput.value = confirmedNick ?? lastStats?.nick ?? '';
   picker.disabled = pending || !player || !testnet;
@@ -306,6 +301,18 @@ function syncControls() {
   flagInputs.forEach((radio, style) => { radio.checked = style === selected; });
   saveFlag.disabled = picker.disabled || selected === savedStyle();
 }
+
+function showSelection() {
+  const card = selection.card;
+  const copy = card === undefined ? undefined : cardCopy(card, lastStats?.guide, lastStats?.bootsRemaining);
+  for (const [id, button] of buttons.entries()) button.setAttribute('aria-pressed', String(id === card));
+  playCard.disabled = !selection.canPlay(playBlocked());
+  detailCard.disabled = !copy || pending;
+  const summary = copy ? [t('selectedCard', copy.name), ...copy.lines.slice(0, 2)].join(' · ') : t('choose');
+  if (el('selection-summary').textContent !== summary) el('selection-summary').textContent = summary;
+}
+
+function playBlocked() { return pending || !player || !testnet || !handVerified || Boolean(uncertain); }
 
 function showStats() {
   const stats = lastStats;
@@ -325,7 +332,12 @@ function showStats() {
     indicator.textContent = label;
     indicator.parentElement!.title = label;
   }
+  for (const [id, active] of [['guide', stats?.guide], ['boots', remaining], ['erased', stats?.erased]] as const) {
+    el('bonus-' + id).parentElement!.hidden = !active;
+  }
+  el('bonus-none').hidden = Boolean(stats?.guide || remaining || stats?.erased);
   showCardCopy();
+  showSelection();
   const camp = camps[campIndex];
   el('camp').textContent = camp.name;
   el('altitude').textContent = altitude(camp.altitude);
@@ -690,10 +702,17 @@ function runAction(makeAction: (player: string) => TxAction) {
 }
 
 for (const [card, button] of buttons.entries()) button.addEventListener('click', () => {
-  if (!button.disabled && handVerified && lastStats && isPlayable(currentHand(), card)) {
-    const expected = lastStats.rev;
-    void runAction(player => ({ method: 'play', player, card, expected }));
-  }
+  if (button.disabled) return;
+  selection.select(card);
+  showSelection();
+});
+playCard.addEventListener('click', () => {
+  void selection.play(playBlocked(), (card, expected) =>
+    runAction(player => ({ method: 'play', player, card, expected }))).finally(showSelection);
+});
+detailCard.addEventListener('click', () => {
+  inspectedCard = selection.card;
+  showCardDetail();
 });
 function confirmAbandon() {
   handVerified = false;
@@ -761,7 +780,6 @@ for (const panel of document.querySelectorAll<HTMLDialogElement>('dialog')) {
   const close = panel.querySelector<HTMLButtonElement>('[data-close]')!;
   let lastOpener: HTMLButtonElement | undefined;
   if (panel.id === 'panel-help') openers.push(document.querySelector<HTMLButtonElement>('.menu [data-open="cards"]')!);
-  if (panel.id === 'panel-card') openers.push(...cardSlots.map(card => card.info));
   for (const opener of openers) opener.addEventListener('click', () => {
     const parent = opener.closest('dialog');
     if (parent) {

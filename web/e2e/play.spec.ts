@@ -98,12 +98,15 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
   }
   async function numericStat(id: string) {
     const stat = page.locator(`#${id}`);
-    // On narrow phones (≤480 px) the flags cell moves to the 📊 panel by design, so the
-    // hidden HUD value is still checked through its text, not its visibility.
-    const hiddenByDesign = id === 'flags' && (page.viewportSize()?.width ?? 1024) <= 480;
-    if (!hiddenByDesign) await expect(stat).toBeVisible();
+    await expect(stat).toBeVisible();
     await expect(stat).toHaveText(/^\d+$/);
     return Number(await stat.textContent());
+  }
+  const playCard = page.locator('#play-card');
+  async function selectCard(index: number) {
+    await trail(index).click();
+    await expect(trail(index)).toHaveAttribute('aria-pressed', 'true');
+    await expect(playCard).toBeEnabled();
   }
   async function play(index: number) {
     const marker = page.locator('[data-marker]');
@@ -119,10 +122,13 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
     const previousTurns = await numericStat('turns');
     const flags = await numericStat('flags');
     const before = submissions.attempted;
-    await trail(index).click();
+    await selectCard(index);
+    expect(submissions.attempted, 'selecting does not submit').toBe(before);
+    await playCard.click();
     const outcome = page.locator('#banner');
     await expect(outcome).toHaveAttribute('data-tone', /^(safe|danger|summit)$/, { timeout: 60_000 });
     await controls(true);
+    await expect(playCard).toBeDisabled();
     expect(submissions.attempted - before, 'RPC submissions for one card').toBe(1);
     submissions.confirmed++;
     expect(playedRevisions.slice(playedCount)).toEqual([rev]);
@@ -287,7 +293,8 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const abandon = page.locator('#abandon');
       await expect(abandon).toBeDisabled();
       const opening = (await readClimb()).hand;
-      const info = page.locator('.card-info').first();
+      await selectCard(await preferred());
+      const info = page.locator('#detail-card');
       const beforeInfo = submissions.attempted;
       await info.click();
       await expect(page.locator('#panel-card')).toBeVisible();
@@ -356,7 +363,8 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const before = submissions.attempted;
       const turns = await numericStat('turns');
       await page.evaluate(() => { window.__E2E_REJECT_NEXT__ = true; });
-      await trail(await preferred()).click();
+      await selectCard(await preferred());
+      await playCard.click();
       await expect(banner).toHaveText('Rechazaste la firma en Varial. No se envió la transacción.');
       await controls(true);
       await expect(page.locator('#turns')).toHaveText(String(turns));
@@ -365,7 +373,8 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
     await step('05-wrong-network', async () => {
       const before = submissions.attempted;
       await page.evaluate(mainnet => { window.__E2E_NETWORK__ = mainnet; }, Networks.PUBLIC);
-      await trail(await preferred()).click();
+      await selectCard(await preferred());
+      await playCard.click();
       await expect(banner).toHaveText('Cambia a Testnet en Varial para jugar.');
       for (const button of await cards.all()) await expect(button).toBeDisabled();
       expect(submissions.attempted).toBe(before);

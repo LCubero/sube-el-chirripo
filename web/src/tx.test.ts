@@ -149,11 +149,13 @@ describe('write controls', () => {
       getStats.mockResolvedValue({ ...stats, rev: 12n });
       act.mockRejectedValueOnce(new transactions.TxError('staleTurn', 'SIMULATION_FAILED'));
       trail.fire();
+      node('play-card').fire();
       await flush();
       expect(node('banner-title').textContent).toMatch(/mano cambió/);
       expect(act).toHaveBeenNthCalledWith(1, expect.objectContaining({ expected: 9n }), expect.any(Function));
       act.mockRejectedValueOnce(new transactions.TxError('unconfirmed', 'TEST_STOP'));
       trail.fire();
+      node('play-card').fire();
       await flush();
       expect(act).toHaveBeenNthCalledWith(2, expect.objectContaining({ expected: 12n }), expect.any(Function));
     }));
@@ -170,6 +172,7 @@ describe('write controls', () => {
       act.mockResolvedValueOnce({ value: { best: 0, camp: 0, camp_before: 0, card: 3, expires_ledger: 725, flags: 0,
         hand: active.hand, landslide: false, quetzal: false, shiny: false, quetzals: 0, rested: true, roll: 0, summit: false, turns: 4 } });
       cardButtons[3].fire();
+      node('play-card').fire();
       await flush();
       expect(node('bonus-boots').textContent).toBe('Sin Botas');
       expect(trail.attributes.get('aria-label')).not.toContain('Botas:');
@@ -213,6 +216,7 @@ describe('write controls', () => {
       expect(node('hand').children.map(slot => slot.children[0])).toEqual([cardButtons[0], cardButtons[1], cardButtons[3]]);
       cardButtons[2].disabled = false;
       cardButtons[2].fire();
+      node('play-card').fire();
       await flush();
       expect(act).not.toHaveBeenCalled();
     }));
@@ -250,6 +254,7 @@ describe('write controls', () => {
         quetzal: false, shiny: false, quetzals: 0, rested: false, roll: 6, turns: 4 } });
       getStats.mockResolvedValue({ ...stats, rev: stats.rev + 1n, flags: 1 });
       cardButtons[2].fire();
+      node('play-card').fire();
       await flush();
       expect(node('camp').textContent).toBe('Cumbre del Chirripó');
       expect(renderMountain.mock.lastCall?.[0]).toBe(12);
@@ -280,6 +285,7 @@ describe('write controls', () => {
           hand: [2, 1, 6], landslide: false, quetzal: false, shiny: false, quetzals: 0, rested: true, roll: 0, summit: false, turns: 1 } };
       });
       cardButtons[3].fire();
+      node('play-card').fire();
       await flush();
       expect(node('banner-title').textContent).toBe('Campamento listo · Tiempo renovado');
       expect(node('banner-detail').textContent).not.toContain('Te bajaste del cerro');
@@ -312,6 +318,7 @@ describe('write controls', () => {
       expect(recoverAction).toHaveBeenCalledWith(pending);
       expect(trail.disabled).toBe(true);
       trail.fire();
+      node('play-card').fire();
       expect(act).toHaveBeenCalledTimes(3);
       getStats.mockImplementationOnce(readStalledStats);
       settleRecovery({ status: 'SUCCESS' });
@@ -325,6 +332,7 @@ describe('write controls', () => {
       expect(node('banner-title').textContent).toBe('Bandera guardada.');
       act.mockRejectedValueOnce(pending);
       trail.fire();
+      node('play-card').fire();
       await flush();
       settleRecovery({ status: 'UNKNOWN' });
       await flush();
