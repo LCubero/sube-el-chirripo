@@ -60,29 +60,32 @@ export function animateLandslide(scene: SVGSVGElement, from?: number) {
 export function animateSummit(scene: SVGSVGElement, style: number, dialogFlag: HTMLElement) {
   if (reduced()) return;
   run(dialogFlag, [{ transform: 'translateY(18px) scale(.75)', opacity: .25 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], 550);
-  const popup = document.createElementNS(svg, 'svg');
-  popup.setAttribute('viewBox', '0 0 180 76');
-  popup.classList.add('summit-confetti');
-  dialogFlag.append(popup);
-  const colors = flagColors(style);
-  for (let i = 0; i < 14; i++) {
-    const piece = node('rect', { x: 87, y: 34, width: 4, height: 6, rx: 1, fill: colors[i % colors.length] });
-    popup.append(piece);
-    run(piece, [{ transform: translate(0, 0), opacity: .9 },
-      { transform: translate((i - 6.5) * 12, (i % 4) * 11 - 34), opacity: 0 }], 520 + i * 5);
-  }
-  run(popup, [{ opacity: 1 }, { opacity: .6 }], 600, true);
   const flag = scene.querySelector('[data-summit-flag]');
   if (flag) run(flag, [{ transform: translate(0, 16), opacity: 0 }, { transform: translate(0, 0), opacity: 1 }], 540);
-  const group = effectsLayer(scene);
-  const { width, height } = scene.viewBox.baseVal;
-  const palette = flagColors(style);
-  for (let i = 0; i < 24; i++) {
-    const piece = node('rect', { x: width * (.08 + (i * 37 % 83) / 100), y: -16 - i % 6 * 7, width: 4, height: 7, rx: 1, fill: palette[i % palette.length] });
-    group.append(piece);
-    const fall = run(piece, [{ transform: translate(0, 0), opacity: .85 }, { transform: translate((i % 5 - 2) * 17, height * .74), opacity: 0 }], 420 + i * 7, false, 'linear');
-    if (i === 23) fall.onfinish = fall.oncancel = () => group.remove();
-  }
+  void celebrate(dialogFlag, flagColors(style));
+}
+
+/** Confetti in the flag colours, drawn above the summit dialog (its own canvas lives in the top layer). */
+async function celebrate(dialogFlag: HTMLElement, colors: string[]) {
+  const dialog = dialogFlag.closest('dialog');
+  if (!dialog) return;
+  try {
+    const { default: confetti } = await import('canvas-confetti');
+    const canvas = document.createElement('canvas');
+    canvas.className = 'summit-confetti';
+    canvas.setAttribute('aria-hidden', 'true');
+    dialog.append(canvas);
+    const fire = confetti.create(canvas, { resize: true, disableForReducedMotion: true });
+    const box = dialogFlag.getBoundingClientRect();
+    const origin = { x: (box.left + box.width / 2) / innerWidth, y: (box.top + box.height / 2) / innerHeight };
+    const burst = { colors, origin, ticks: 160, scalar: .9, disableForReducedMotion: true };
+    await Promise.all([
+      fire({ ...burst, particleCount: 70, spread: 75, startVelocity: 38 }),
+      fire({ ...burst, particleCount: 40, spread: 120, startVelocity: 26, decay: .92 }),
+    ]);
+    fire.reset();
+    canvas.remove();
+  } catch { /* Celebration is optional. */ }
 }
 
 export function animateQuetzal(scene: SVGSVGElement, shiny: boolean) {

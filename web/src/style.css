@@ -399,7 +399,7 @@ button.card-info { justify-self: center; width: 44px; height: 44px; min-height: 
 .route-step[data-current="true"] { fill: var(--ocre-rotulo); stroke: var(--granito-noche); stroke-width: 2; }
 .summit-flag { position: relative; justify-self: center; }
 .summit-flag .flag-icon { display: block; width: 92px; height: 72px; }
-.summit-confetti { position: absolute; width: 180px; height: 76px; inset-block-start: 0; inset-inline-start: 50%; translate: -50% 0; pointer-events: none; }
+.summit-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 4; }
 .summit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #new-record { color: var(--accent); font-weight: 800; }
 @media (max-width: 600px) {
