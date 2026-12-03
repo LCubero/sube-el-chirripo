@@ -77,7 +77,6 @@ const flagInputs = flagNames.map((name, style) => {
   el('flag-options').append(label);
   return radio;
 });
-let summitPreview: ReturnType<typeof setTimeout> | undefined;
 let outcome: Turn | undefined;
 let message: Message = 'disconnected';
 let notices: Message[] = [];
@@ -107,11 +106,22 @@ function updateCopy() {
   el('rule-rows').replaceChildren(...rules.map(([name, gain, odds, effect], index) => {
     const button = buttons[index];
     button.querySelector('.trail-name')!.textContent = name;
-    button.querySelector('.trail-mobile')!.replaceChildren(...[t(index === 0 ? 'oneLevel' : 'levels', gain), index === 3 ? odds : t('cardRisk', odds), effect].map(value => {
-      const span = document.createElement('span');
-      span.textContent = value;
-      return span;
-    }));
+    const full = [t(index === 0 ? 'oneLevel' : 'levels', gain), index === 3 ? odds : t('cardRisk', odds), effect];
+    const compact = index === 3 ? [gain, t('noRiskShort'), t('restEffectShort')]
+      : [gain, odds, ...(trails[index].descends ? [t('down')] : [])];
+    button.setAttribute('aria-label', [name, ...full].join(' · '));
+    const lines = (className: string, values: string[]) => {
+      const copy = document.createElement('span');
+      copy.className = className;
+      copy.setAttribute('aria-hidden', 'true');
+      copy.replaceChildren(...values.map(value => {
+        const span = document.createElement('span');
+        span.textContent = value;
+        return span;
+      }));
+      return copy;
+    };
+    button.querySelector('.trail-mobile')!.replaceChildren(lines('trail-full', full), lines('trail-compact', compact));
     const row = document.createElement('tr');
     const header = document.createElement('th');
     header.scope = 'row';
@@ -181,7 +191,8 @@ function syncControls() {
 function showStats() {
   const stats = lastStats;
   const altitude = (value: number) => t('altitude', value);
-  const camp = camps[stats?.camp ?? 0];
+  const campIndex = stats?.camp ?? 0;
+  const camp = camps[campIndex];
   el('camp').textContent = camp.name;
   el('altitude').textContent = altitude(camp.altitude);
   el('time').textContent = stats?.minutes == null ? t('empty') : t('minutes', stats.minutes);
@@ -195,15 +206,9 @@ function showStats() {
     el('stat-' + key).textContent = value == null || (key === 'best' && !value) ? t('empty') : String(value);
   }
   el('stat-average').textContent = stats ? averageTurns(stats.turns_total, stats.flags) : t('empty');
-  const mapCamp = summitPreview === undefined ? (stats?.camp ?? 0) : 6;
-  renderMountain(mapCamp, savedStyle(), altitude,
-    t('mapDescription', camps.map(c => `${c.name} (${altitude(c.altitude)})`).join(', '), camps[mapCamp].name, stats?.flags ?? 0),
+  renderMountain(campIndex, savedStyle(), altitude,
+    t('mapDescription', camps.map(c => `${c.name} (${altitude(c.altitude)})`).join(', '), camp.name, stats?.flags ?? 0),
     t('summitCamp'));
-}
-
-function stopSummitPreview() {
-  clearTimeout(summitPreview);
-  summitPreview = undefined;
 }
 
 function setMessage(next: Message, code?: string) {
@@ -314,7 +319,6 @@ connect.addEventListener('click', () => void busy(async () => {
       expiryNotice = false;
       flagDraft = confirmedFlag = undefined;
       uncertain = undefined;
-      stopSummitPreview();
       showStats();
       showBoard();
       setMessage('disconnected');
@@ -355,10 +359,6 @@ function showTurn(turn: Turn) {
     flags: turn.flags, turns: turn.summit ? 0 : turn.turns, best: turn.best,
     flag_style: savedStyle(), quetzals: turn.quetzals,
   };
-  if (turn.summit && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    stopSummitPreview();
-    summitPreview = setTimeout(() => { summitPreview = undefined; showStats(); }, 3_200);
-  }
   showStats();
   renderBanner();
   syncControls();
@@ -366,7 +366,7 @@ function showTurn(turn: Turn) {
   if (turn.summit) sound.play('summit');
   if (turn.quetzal) sound.play('bird');
   try {
-    animateMarker(landscape, turn.camp_before, turn.summit ? 6 : turn.camp);
+    if (!turn.summit) animateMarker(landscape, turn.camp_before, turn.camp);
     if (turn.landslide) animateLandslide(landscape, turn.camp_before);
     if (turn.summit) animateSummit(landscape, savedStyle());
     if (turn.quetzal) animateQuetzal(landscape);
@@ -426,7 +426,6 @@ function runAction(makeAction: (player: string) => TxAction) {
       syncControls();
     }
     friendbot.hidden = true;
-    stopSummitPreview();
     showStats();
     try {
       const onStep = (step: TxStep) => {

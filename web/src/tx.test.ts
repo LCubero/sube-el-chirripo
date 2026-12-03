@@ -143,6 +143,25 @@ describe('write controls', () => {
       expect(act).not.toHaveBeenCalled();
     }));
 
+  it('uses the same camp for the HUD and mountain, including after a summit reset', () =>
+    withWriteControls(async ({ node, cardButtons, stats, getStats, renderMountain, act, flush }) => {
+      getStats.mockResolvedValue({ ...stats, camp: 3, hand: [0, 2] });
+      node('refresh').fire();
+      await flush();
+      expect(node('camp').textContent).toBe('Cuesta de los Arrepentidos');
+      expect(renderMountain.mock.lastCall?.[0]).toBe(3);
+
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
+      act.mockResolvedValueOnce({ value: { camp: 6, camp_before: 3, card: 2, summit: true,
+        best: 4, expires_ledger: 0, flags: 1, hand: [0, 1], landslide: false,
+        quetzal: false, quetzals: 0, rested: false, roll: 6, turns: 4 } });
+      getStats.mockResolvedValue({ ...stats, flags: 1 });
+      cardButtons[2].fire();
+      await flush();
+      expect(node('camp').textContent).toBe('San Gerardo');
+      expect(renderMountain.mock.lastCall?.[0]).toBe(0);
+    }));
+
   it('updates the stats panel average and announces a locally expired climb once', () =>
     withWriteControls(async ({ node, cardButtons, stats, getStats, act, flush }) => {
       const active = { ...stats, camp: 3, flags: 3, turns: 4, turns_total: 29n, expires_ledger: 720, hand: [1, 2] };

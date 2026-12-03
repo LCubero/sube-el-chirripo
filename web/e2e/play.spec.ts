@@ -85,6 +85,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
     if (index === 3) {
       await expect(banner).toHaveText('Campamento listo · Tiempo renovado');
       await expect(page.locator('#camp')).toHaveText(camps[previousCamp]);
+      await expect(page.locator('[data-marker]')).toHaveAttribute('data-camp', String(previousCamp));
       await expect(page.locator('#turns')).toHaveText(String(previousTurns + 1));
       expect(submissions.attempted - before).toBe(1);
       submissions.confirmed++;
@@ -104,6 +105,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       expect(result).toContain(`¡Cumbre en ${previousTurns + 1} turnos! Plantaste tu bandera #${flags + 1}`);
       await expect(page.locator('#flags')).toHaveText(String(flags + 1));
       await expect(page.locator('#camp')).toHaveText(camps[0]);
+      await expect(page.locator('[data-marker]')).toHaveAttribute('data-camp', '0');
       await expect(page.locator('#turns')).toHaveText('0');
     } else {
       const camp = slide ? Math.max(0, previousCamp - Number(index === 2)) : previousCamp + index + 1;
@@ -111,6 +113,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       expect(result).toContain(slide ? 'Derrumbe' : '¡Sendero seguro!');
       expect(result).toContain(camps[camp]);
       await expect(page.locator('#camp')).toHaveText(camps[camp]);
+      await expect(page.locator('[data-marker]')).toHaveAttribute('data-camp', String(camp));
       await expect(page.locator('#turns')).toHaveText(String(previousTurns + 1));
       await expect(page.locator('#flags')).toHaveText(String(flags));
     }

@@ -308,11 +308,11 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .menu button, [data-close] { width: 44px; padding: 0; }
 .menu [data-open=wallet] { color: var(--accent); border-color: var(--accent); }
 .stats { display: grid; grid-template-columns: minmax(0,2.1fr) repeat(5,minmax(0,1fr)); gap: 8px; padding: 8px; }
-.stat { display: flex; gap: 8px; align-items: center; min-width: 0; padding: 6px 8px; background: var(--panel); }
+.stat { display: flex; gap: 8px; align-items: flex-start; min-width: 0; padding: 6px 8px; background: var(--panel); }
 .stat-icon { width: 20px; height: 20px; flex: none; color: var(--accent); }
-.stat-content { min-width: 0; overflow-wrap: anywhere; }
+.stat-content { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
 .stat-label,.stat-detail { font-size: 14px; }
-.stat-label { display: block; }
+.stat-label { display: block; white-space: nowrap; }
 .stat-value { font-variant-numeric: tabular-nums; }
 .stat-value.camp { color: var(--accent); }
 .stat-detail { margin-inline-start: 4px; }
@@ -336,7 +336,13 @@ button.trail.picked { transform: translateY(-6px); box-shadow: 0 8px 0 var(--edg
 .trail-art { width: 34px; height: 28px; color: var(--risk); }
 .trail-name { display: block; font-size: 16px; }
 .trail-mobile { display: grid; font-size: 14px; overflow-wrap: anywhere; }
-.trail-mobile > span:first-child { color: var(--risk); font-weight: 750; }
+.trail-full { display: grid; }
+.trail-compact { display: none; }
+:is(.trail-full,.trail-compact) > span:first-child { color: var(--risk); font-weight: 750; }
+@media (max-width: 600px) {
+  .trail-full { display: none; }
+  .trail-compact { display: grid; white-space: nowrap; }
+}
 .connect-short { display: none; }
 .deal > button { animation: deal-in 260ms ease-out both; }
 .deal > button:nth-child(2) { animation-delay: 25ms; }
@@ -365,6 +371,9 @@ dialog::backdrop { background: #13181ab8; }
 .player-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .player-stats > div { display: grid; gap: 4px; padding: 8px; background: var(--panel); border-radius: 6px; }
 .player-stats dd { font-size: 20px; font-weight: 800; color: var(--accent); }
+@media (width < 1024px) {
+  .stat-icon { display: none; }
+}
 @media (min-width: 1024px) {
   .stats { width: min(100%,950px); justify-self: center; }
 }
@@ -376,7 +385,6 @@ dialog::backdrop { background: #13181ab8; }
   .menu { justify-content: space-between; }
   .stats { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .stat { padding: 4px; }
-  .stat-icon { display: none; }
   .dock { padding: 8px 8px 12px; }
   dialog { width: 100%; max-width: none; margin: auto 0 0; max-height: 90svh; border-radius: 14px 14px 0 0; }
 }
