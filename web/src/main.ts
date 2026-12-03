@@ -223,10 +223,15 @@ function renderHand() {
   if (dealPending) {
     handDock.classList.remove('deal');
     void handDock.offsetWidth;
-    handDock.classList.add('deal');
+    // Under reduced motion no animation ends, so never leave the class behind.
+    if (document.documentElement.dataset.motion !== 'reduce') handDock.classList.add('deal');
     dealPending = false;
   }
 }
+// End the reveal once its last animation finishes, so later focus or hover changes cannot replay it.
+handDock.addEventListener('animationend', event => {
+  if ((event.target as Element).matches('.card-slot:last-child .card-back')) handDock.classList.remove('deal');
+});
 
 function renderBanner() {
   const tone = outcome ? (outcome.summit ? 'summit' : outcome.landslide ? 'danger' : 'safe')

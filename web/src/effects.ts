@@ -73,7 +73,7 @@ async function celebrate(dialogFlag: HTMLElement, colors: string[]) {
   try {
     const { default: confetti } = await import('canvas-confetti');
     // The player may have closed the summit dialog while the module loaded.
-    if (!dialog.open) return;
+    if (!dialog.open || reduced()) return;
     canvas = document.createElement('canvas');
     canvas.className = 'summit-confetti';
     canvas.setAttribute('aria-hidden', 'true');
