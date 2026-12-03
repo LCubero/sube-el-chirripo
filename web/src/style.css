@@ -169,7 +169,7 @@ main{padding:16px 0}
 :root{
   --granito-noche:#13181a;--roca:#3e3c37;--madera-rotulo:#3a2e22;
   --paramo:#695941;--liquen:#8a8680;--frailejon:#a7b58a;
-  --cielo:#9fcefd;--laguna:#81abe8;--niebla:#e1ebf4;--nube:#fafbfb;--ocre-rotulo:#e0b42a;
+  --cielo:#9fcefd;--laguna:#81abe8;--tierra:#e07a55;--niebla:#e1ebf4;--nube:#fafbfb;--ocre-rotulo:#e0b42a;
   --bg:var(--granito-noche);--panel:#282725;--line:#49463f;
   --ink:var(--niebla);--muted:var(--niebla);--accent:var(--ocre-rotulo);
   --green:var(--frailejon);--danger:#efaa94;--radius:8px;
@@ -352,11 +352,13 @@ button.trail {
   --depth: 5px;
   border-radius: 15px;
 }
+.trail[data-trail="0"] { --frame: var(--frailejon); }
 .trail[data-trail="1"] { --frame: var(--ocre-edge); }
-.trail[data-trail="2"] { --frame: var(--laguna); }
+/* Risk reads like a trail-sign traffic light: green, ochre, earth red. */
+.trail[data-trail="2"] { --frame: var(--tierra); }
 .trail:not(:disabled)[data-trail="0"] .trail-arrow { color: var(--frailejon); }
 .trail:not(:disabled)[data-trail="1"] .trail-arrow { color: var(--ocre-rotulo); }
-.trail:not(:disabled)[data-trail="2"] .trail-arrow { color: var(--cielo); }
+.trail:not(:disabled)[data-trail="2"] .trail-arrow { color: var(--tierra); }
 .flag-options label:has(:checked) { border-color: var(--button-focus); }
 #theme { width: 44px; padding: 0; border-radius: 50%; }
 :root:not([data-theme="light"]) #theme:not(:disabled) { --face-end: var(--granito-noche); }
