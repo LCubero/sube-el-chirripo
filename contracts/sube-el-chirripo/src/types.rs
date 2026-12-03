@@ -1,4 +1,4 @@
-use soroban_sdk::contracttype;
+use soroban_sdk::{contracttype, Address};
 
 /// A player's climb in progress.
 #[contracttype]
@@ -34,4 +34,32 @@ pub struct Turn {
     pub flags: u32,
     /// Fewest turns to reach the summit (0 if none).
     pub best: u32,
+    pub quetzal: bool,
+    pub quetzals: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct PlayerStats {
+    pub flags: u32,
+    pub best: u32,
+    pub quetzals: u32,
+    pub flag_style: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Totals {
+    pub summits: u32,
+    pub turns: u64,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LeaderRow {
+    pub player: Address,
+    pub best: u32,
+    pub flags: u32,
+    pub quetzals: u32,
+    pub flag_style: u32,
 }

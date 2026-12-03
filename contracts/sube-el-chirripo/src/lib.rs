@@ -10,11 +10,14 @@ mod types;
 #[cfg(test)]
 mod test;
 
-use soroban_sdk::{contract, contractimpl, Address, Env};
+use soroban_sdk::{contract, contractimpl, Address, Env, Vec};
 
 pub use errors::Error;
-use events::{Summit, TurnPlayed};
-pub use types::{Climb, Turn};
+use events::{FlagSet, Summit, TurnPlayed};
+pub use types::{Climb, LeaderRow, PlayerStats, Totals, Turn};
+
+const LEADERBOARD_LIMIT: u32 = 10;
+const FLAG_STYLES: u32 = 6;
 
 /// Number of trails to pick from (0, 1, 2).
 pub const TRAILS: u32 = 3;
@@ -35,9 +38,6 @@ impl SubeElChirripo {
         let &(gain, threshold, penalty) =
             TRAIL_RULES.get(trail as usize).ok_or(Error::InvalidTrail)?;
 
-        storage::touch_instance(&env);
-        storage::touch_records(&env, &player);
-
         let climb = storage::live_climb(&env, &player);
         let camp_before = climb.camp;
         let turns = climb.turns + 1;
@@ -45,6 +45,7 @@ impl SubeElChirripo {
         // Fine for a game with no stakes; never for secrets or money.
         let roll = env.prng().gen_range::<u64>(1..=6) as u32;
         let landslide = roll <= threshold;
+        let quetzal = !landslide && env.prng().gen_range::<u64>(1..=20) == 1;
         let camp = if landslide {
             camp_before.saturating_sub(penalty)
         } else {
@@ -57,30 +58,53 @@ impl SubeElChirripo {
             roll,
             landslide,
             camp,
+            quetzal,
         }
         .publish(&env);
 
+        let mut stats = storage::player(&env, &player);
+        let mut totals = storage::totals(&env);
+        let mut rows = storage::leaderboard(&env);
+        stats.quetzals += u32::from(quetzal);
+        totals.turns += 1;
+
         let summit = camp == SUMMIT_CAMP;
-        let (expires_ledger, flags, best) = if summit {
+        let expires_ledger = if summit {
             storage::clear_climb(&env, &player);
-            storage::add_summit(&env);
-            let flags = storage::add_flag(&env, &player);
-            let best = storage::record_best(&env, &player, turns);
+            totals.summits += 1;
+            stats.flags += 1;
+            stats.best = if stats.best == 0 {
+                turns
+            } else {
+                stats.best.min(turns)
+            };
+            upsert_leader(
+                &mut rows,
+                LeaderRow {
+                    player: player.clone(),
+                    best: stats.best,
+                    flags: stats.flags,
+                    quetzals: stats.quetzals,
+                    flag_style: stats.flag_style,
+                },
+            );
             Summit {
-                player,
-                flags,
+                player: player.clone(),
+                flags: stats.flags,
                 turns,
-                best,
+                best: stats.best,
             }
             .publish(&env);
-            (0, flags, best)
+            0
         } else {
-            (
-                storage::save_climb(&env, &player, camp, turns),
-                storage::flags(&env, &player),
-                storage::best(&env, &player),
-            )
+            storage::save_climb(&env, &player, camp, turns)
         };
+
+        // Keep these writes outside the summit branch for a stable footprint.
+        storage::save_player(&env, &player, &stats);
+        storage::save_totals(&env, &totals);
+        storage::save_leaderboard(&env, &rows);
+        storage::touch_instance(&env);
 
         Ok(Turn {
             trail,
@@ -91,8 +115,10 @@ impl SubeElChirripo {
             expires_ledger,
             turns,
             summit,
-            flags,
-            best,
+            flags: stats.flags,
+            best: stats.best,
+            quetzal,
+            quetzals: stats.quetzals,
         })
     }
 
@@ -101,18 +127,58 @@ impl SubeElChirripo {
         storage::live_climb(&env, &player)
     }
 
-    /// Flags the player has planted on the summit.
-    pub fn flags(env: Env, player: Address) -> u32 {
-        storage::flags(&env, &player)
+    /// The player's record (all zeros if none).
+    pub fn player(env: Env, player: Address) -> PlayerStats {
+        storage::player(&env, &player)
     }
 
-    /// Fewest turns the player took to reach the summit (0 if none).
-    pub fn best(env: Env, player: Address) -> u32 {
-        storage::best(&env, &player)
+    /// The top ten summit records, ranked by best turns, flags and quetzals.
+    pub fn leaderboard(env: Env) -> Vec<LeaderRow> {
+        storage::leaderboard(&env)
     }
 
-    /// Summits reached by all players.
-    pub fn total_summits(env: Env) -> u32 {
-        storage::total_summits(&env)
+    /// Summits and turns played by all players.
+    pub fn totals(env: Env) -> Totals {
+        storage::totals(&env)
+    }
+
+    pub fn set_flag(env: Env, player: Address, style: u32) -> Result<(), Error> {
+        player.require_auth();
+        if style >= FLAG_STYLES {
+            return Err(Error::InvalidFlag);
+        }
+        let mut stats = storage::player(&env, &player);
+        stats.flag_style = style;
+        storage::save_player(&env, &player, &stats);
+
+        let mut rows = storage::leaderboard(&env);
+        if let Some(index) = rows.iter().position(|row| row.player == player) {
+            let mut row = rows.get_unchecked(index as u32);
+            row.flag_style = style;
+            rows.set(index as u32, row);
+            storage::save_leaderboard(&env, &rows);
+        }
+        storage::touch_instance(&env);
+        FlagSet { player, style }.publish(&env);
+        Ok(())
+    }
+}
+
+fn upsert_leader(rows: &mut Vec<LeaderRow>, candidate: LeaderRow) {
+    if let Some(index) = rows.iter().position(|row| row.player == candidate.player) {
+        rows.remove(index as u32);
+    }
+    // The existing rows are already sorted. Insert once, after exact ties.
+    let rank = |row: &LeaderRow| {
+        (
+            row.best,
+            core::cmp::Reverse(row.flags),
+            core::cmp::Reverse(row.quetzals),
+        )
+    };
+    let index = rows.iter().position(|row| rank(&candidate) < rank(&row));
+    rows.insert(index.map_or(rows.len(), |i| i as u32), candidate);
+    if rows.len() > LEADERBOARD_LIMIT {
+        rows.pop_back();
     }
 }

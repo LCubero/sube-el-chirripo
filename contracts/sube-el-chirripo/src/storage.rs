@@ -3,18 +3,24 @@
 //! | Data            | Storage    | Why                                                   |
 //! |-----------------|------------|-------------------------------------------------------|
 //! | Climb(player)   | temporary  | Only matters during a session; nobody needs it later. |
-//! | Flags(player)   | persistent | The player's record; worth keeping while they play.   |
-//! | Best(player)    | persistent | The fewest turns the player took to reach the summit. |
-//! | TotalSummits    | instance   | Shared counter; lives as long as the contract.        |
+//! | Player(player)  | persistent | Long-lived player stats and flag style.              |
+//! | Totals          | instance   | Shared turns and summits.                            |
+//! | Leaderboard     | instance   | Bounded top-10 summit records.                       |
+//!
+//! Footprint invariant: every successful play reads AND writes Climb(player),
+//! Player(player), and the contract instance (Totals and Leaderboard), regardless
+//! of the roll. Removing a climb is a write; unchanged stats and leaderboard
+//! are still set. Simulation and execution can roll differently. A summit-only
+//! write caused the Testnet outside-footprint error on Flags.
 //!
 //! Two clocks: `Climb.expires_ledger` is the game rule ("you came down the
 //! mountain") and the contract checks it. The TTL is the network rule: it only
 //! cleans up. Temporary data must never be the rule, because anyone can extend
 //! a TTL.
 
-use soroban_sdk::{contracttype, Address, Env};
+use soroban_sdk::{contracttype, Address, Env, Vec};
 
-use crate::types::Climb;
+use crate::types::{Climb, LeaderRow, PlayerStats, Totals};
 
 /// About one day of ledgers (~5 s per ledger).
 pub const DAY_IN_LEDGERS: u32 = 17_280;
@@ -31,9 +37,9 @@ pub const LONG_TTL_EXTEND_TO: u32 = 30 * DAY_IN_LEDGERS;
 #[derive(Clone)]
 pub enum DataKey {
     Climb(Address),
-    Flags(Address),
-    Best(Address),
-    TotalSummits,
+    Player(Address),
+    Totals,
+    Leaderboard,
 }
 
 /// The player's climb if it is still valid; otherwise a fresh climb at camp 0.
@@ -73,68 +79,41 @@ pub fn clear_climb(env: &Env, player: &Address) {
         .remove(&DataKey::Climb(player.clone()));
 }
 
-pub fn flags(env: &Env, player: &Address) -> u32 {
+pub fn player(env: &Env, player: &Address) -> PlayerStats {
     env.storage()
         .persistent()
-        .get(&DataKey::Flags(player.clone()))
-        .unwrap_or(0)
+        .get(&DataKey::Player(player.clone()))
+        .unwrap_or_default()
 }
 
-/// Plants one more flag for the player and keeps the record alive.
-pub fn add_flag(env: &Env, player: &Address) -> u32 {
-    let key = DataKey::Flags(player.clone());
-    let flags = flags(env, player) + 1;
-    env.storage().persistent().set(&key, &flags);
-    extend_record(env, &key);
-    flags
-}
-
-pub fn best(env: &Env, player: &Address) -> u32 {
-    env.storage()
-        .persistent()
-        .get(&DataKey::Best(player.clone()))
-        .unwrap_or(0)
-}
-
-pub fn record_best(env: &Env, player: &Address, turns: u32) -> u32 {
-    let key = DataKey::Best(player.clone());
+pub fn save_player(env: &Env, player: &Address, stats: &PlayerStats) {
+    let key = DataKey::Player(player.clone());
     let persistent = env.storage().persistent();
-    let best = persistent
-        .get::<_, u32>(&key)
-        .map_or(turns, |previous| previous.min(turns));
-    persistent.set(&key, &best);
-    extend_record(env, &key);
-    best
+    // The unconditional write intentionally creates a record on the first play.
+    persistent.set(&key, stats);
+    persistent.extend_ttl(&key, LONG_TTL_THRESHOLD, LONG_TTL_EXTEND_TO);
 }
 
-/// Playing keeps both player records alive if present.
-pub fn touch_records(env: &Env, player: &Address) {
-    for key in [
-        DataKey::Flags(player.clone()),
-        DataKey::Best(player.clone()),
-    ] {
-        if env.storage().persistent().has(&key) {
-            extend_record(env, &key);
-        }
-    }
-}
-
-fn extend_record(env: &Env, key: &DataKey) {
-    env.storage()
-        .persistent()
-        .extend_ttl(key, LONG_TTL_THRESHOLD, LONG_TTL_EXTEND_TO);
-}
-
-pub fn total_summits(env: &Env) -> u32 {
+pub fn totals(env: &Env) -> Totals {
     env.storage()
         .instance()
-        .get(&DataKey::TotalSummits)
-        .unwrap_or(0)
+        .get(&DataKey::Totals)
+        .unwrap_or_default()
 }
 
-pub fn add_summit(env: &Env) {
-    let total = total_summits(env) + 1;
-    env.storage().instance().set(&DataKey::TotalSummits, &total);
+pub fn save_totals(env: &Env, totals: &Totals) {
+    env.storage().instance().set(&DataKey::Totals, totals);
+}
+
+pub fn leaderboard(env: &Env) -> Vec<LeaderRow> {
+    env.storage()
+        .instance()
+        .get(&DataKey::Leaderboard)
+        .unwrap_or_else(|| Vec::new(env))
+}
+
+pub fn save_leaderboard(env: &Env, rows: &Vec<LeaderRow>) {
+    env.storage().instance().set(&DataKey::Leaderboard, rows);
 }
 
 /// Extends the instance (and with it the contract code) on every turn.
