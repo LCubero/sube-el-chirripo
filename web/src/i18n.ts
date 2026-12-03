@@ -22,7 +22,7 @@ const es = {
   altitude: '{0} m', minutes: '≈ {0} min', empty: '—',
   connect: 'Conectar con Varial', connectShort: 'Conectar', disconnect: 'Desconectar', refresh: 'Actualizar',
   install: 'Instalar la extensión Varial', friendbot: 'Obtener XLM de prueba con Friendbot',
-  dark: 'Modo oscuro', light: 'Modo claro', language: 'English',
+  language: 'Idioma', dark: 'Modo oscuro', light: 'Cambiar a modo claro', darkTooltip: 'Cambiar a modo oscuro',
   rules: 'Cómo se juega', goal: 'Llega a la cumbre (campamento 6). Elige un sendero por turno: si no hay derrumbe, avanzas sin pasar de la cumbre.',
   trail: 'Sendero', gain: 'Avance', risk: 'Derrumbe', effect: 'Si hay derrumbe',
   safe: 'Seguro', normal: 'Normal', shortcut: 'Atajo', odds: '1 de {0}', stay: 'Te quedas', down: 'bajas 1',
@@ -52,6 +52,9 @@ const es = {
   quetzalRule: 'En un turno sin derrumbe, tienes 1 de 20 posibilidades de ver un quetzal.' ,
   unfunded: 'No encontramos tu cuenta en Testnet. Si aún no está financiada, pide XLM de prueba con Friendbot.',
   pending: 'Seguimos comprobando la transacción ({0}). No se reenviará.',
+  expired: 'La firma llegó después del vencimiento. No se envió la transacción.',
+  outcomeUnknown: 'Resultado sin confirmar.', recoveryWarning: 'No pudimos confirmar tu turno anterior. Revisa el explorador antes de jugar.',
+  recheck: 'Comprobar de nuevo', explorer: 'Ver transacción',
   transactionExpired: 'La transacción venció sin confirmarse. Ya puedes volver a intentarlo.',
   transactionConfirmed: 'Transacción confirmada.', restoreConfirmed: 'Restauración confirmada. Ya puedes volver a intentarlo.',
   feeTooHigh: 'La comisión supera el límite de 2 XLM. No se solicitó la firma ({0}).',
@@ -79,7 +82,7 @@ const en: Record<Message, string> = {
   altitude: '{0} m', minutes: '≈ {0} min', empty: '—',
   connect: 'Connect with Varial', connectShort: 'Connect', disconnect: 'Disconnect', refresh: 'Refresh',
   install: 'Install the Varial extension', friendbot: 'Get test XLM with Friendbot',
-  dark: 'Dark mode', light: 'Light mode', language: 'Español',
+  language: 'Language', dark: 'Dark mode', light: 'Switch to light mode', darkTooltip: 'Switch to dark mode',
   rules: 'How to play', goal: 'Reach the summit (camp 6). Pick a trail each turn. If there is no landslide, climb without going past the summit.',
   trail: 'Trail', gain: 'Gain', risk: 'Landslide', effect: 'If it slides',
   safe: 'Safe', normal: 'Normal', shortcut: 'Shortcut', odds: '1 in {0}', stay: 'Stay put', down: 'drop 1',
@@ -108,6 +111,9 @@ const en: Record<Message, string> = {
   quetzalRule: 'On a turn without a landslide, you have a 1 in 20 chance of spotting a quetzal.',
   unfunded: 'Could not find your Testnet account. If it is not funded yet, request test XLM with Friendbot.',
   pending: 'Still checking the transaction ({0}). It will not be resent.',
+  expired: 'The signature arrived after expiry. The transaction was not sent.',
+  outcomeUnknown: 'Outcome unconfirmed.', recoveryWarning: 'We could not confirm your previous turn. Check the explorer before playing.',
+  recheck: 'Check again', explorer: 'View transaction',
   transactionExpired: 'The transaction expired without confirmation. You can try again now.',
   transactionConfirmed: 'Transaction confirmed.', restoreConfirmed: 'Restore confirmed. You can try again now.',
   feeTooHigh: 'The fee exceeds the 2 XLM limit. No signature was requested ({0}).',
@@ -138,8 +144,8 @@ export function remember(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* Preferences still work for this visit. */ }
 }
 export let locale: Locale = preference('chirripo-language', 'es', 'en');
-export function toggleLocale() {
-  locale = locale === 'es' ? 'en' : 'es';
+export function setLocale(next: Locale) {
+  locale = next;
   remember('chirripo-language', locale);
 }
 export function t(key: Message, ...args: (string | number)[]) {

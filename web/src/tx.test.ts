@@ -8,7 +8,7 @@ import varial from '@stellar/varial-sdk';
 import { onTestnet, signForPlayer, WalletError } from './wallet.ts';
 
 describe('Varial deadlines', () => {
-  it.each([['network', 15_000], ['address', 15_000], ['signature', 180_000]])('times out a stalled %s call', async (kind, ms) => {
+  it.each([['network', 15_000], ['address', 15_000], ['signature', 150_000]])('times out a stalled %s call', async (kind, ms) => {
     vi.useFakeTimers();
     const network = vi.spyOn(varial, 'getNetwork').mockResolvedValue({ networkPassphrase } as Awaited<ReturnType<typeof varial.getNetwork>>);
     const address = vi.spyOn(varial, 'getAddress').mockResolvedValue({ address: 'test' });
@@ -46,7 +46,7 @@ describe('write controls', () => {
     setAttribute() {}
   }
 
-  it('shows only the flag read back, unlocks after wallet timeout and keeps writes locked during hash recovery', async () => {
+  it('keeps the confirmed flag and unlocks after wallet timeout and a stalled post-recovery player read', async () => {
     const nodes = new Map<string, Node>();
     const node = (id: string) => {
       if (!nodes.has(id)) nodes.set(id, new Node());
@@ -55,21 +55,45 @@ describe('write controls', () => {
     const trail = new Node();
     const radios: Node[] = [];
     const renderMountain = vi.fn();
+    const player = Keypair.random().publicKey();
     const stats = { camp: 0, flag_style: 1, turns: 0, best: 0, quetzals: 0, flags: 0, minutes: null };
     const getStats = vi.fn().mockResolvedValue(stats);
+    let stalledStats!: typeof import('./game.ts').getStats;
     const act = vi.fn().mockResolvedValue({ value: null });
     const getBoard = vi.fn().mockRejectedValue(new Error('leaderboard unavailable'));
-    let settleRecovery!: (result: { status: string }) => void;
-    const recoverAction = vi.fn(() => new Promise<{ status: string }>(resolve => { settleRecovery = resolve; }));
+    type Status = { status: string; returnValue?: xdr.ScVal };
+    let settleRecovery!: (result: Status) => void;
+    const recoverAction = vi.fn(() => new Promise<Status>(resolve => { settleRecovery = resolve; }));
     vi.useFakeTimers();
     vi.stubGlobal('document', {
       documentElement: new Node(), getElementById: node,
       createElement: (tag: string) => { const element = new Node(); if (tag === 'input') radios.push(element); return element; },
       querySelectorAll: (selector: string) => selector === '[data-trail]' ? [trail, new Node(), new Node()] : [],
     });
-    vi.doMock('./game.ts', () => ({ act, getStats, getBoard, recoverAction }));
+    vi.doMock('./bindings/src/index.js', () => ({ Client: class extends Client {
+      constructor(options: Client['options']) {
+        super(options);
+        // Let climb finish normally; only the real player simulation hits the stalled fetch.
+        this.climb = vi.fn().mockResolvedValue({ result: { camp: 0, expires_ledger: 0, turns: 0 } });
+      }
+    } }));
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), ms);
+      return controller.signal;
+    });
+    const stalledFetch = vi.fn((_url, init: RequestInit) => new Promise((_, reject) => {
+      init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+    }));
+    vi.stubGlobal('fetch', stalledFetch);
+    vi.spyOn(rpc.Server.prototype, 'getLatestLedger').mockResolvedValue({ sequence: 1 } as rpc.Api.GetLatestLedgerResponse);
+    vi.doMock('./game.ts', async importOriginal => {
+      const real = await importOriginal<typeof import('./game.ts')>();
+      stalledStats = real.getStats;
+      return { act, decodeTurn: real.decodeTurn, getStats, getBoard, recoverAction };
+    });
     vi.doMock('./wallet.ts', async importOriginal => ({ ...await importOriginal<typeof import('./wallet.ts')>(),
-      connectWallet: async () => 'test', onTestnet: async () => true,
+      connectWallet: async () => player, onTestnet: async () => true,
     }));
     vi.doMock('./flags.ts', () => ({ flagNames: ['ochre', 'lagoon', 'mist'], flagIcon: () => new Node() }));
     vi.doMock('./mountain.ts', () => ({ renderMountain }));
@@ -84,8 +108,9 @@ describe('write controls', () => {
       node('save-flag').fire();
       await flush();
       expect(node('banner-title').textContent).toBe('Bandera guardada.');
-      expect(renderMountain.mock.lastCall?.[1]).toBe(1);
-      radios[2].fire('change');
+      expect(renderMountain.mock.lastCall?.[1]).toBe(2);
+      expect(node('save-flag').disabled).toBe(true);
+      radios[1].fire('change');
       act.mockRejectedValueOnce(new WalletError('walletTimeout'));
       node('save-flag').fire();
       await flush();
@@ -99,22 +124,64 @@ describe('write controls', () => {
       expect(trail.disabled).toBe(true);
       trail.fire();
       expect(act).toHaveBeenCalledTimes(3);
-      getStats.mockResolvedValueOnce({ ...stats, flag_style: 2 });
+      getStats.mockImplementationOnce(() => stalledStats(player));
       settleRecovery({ status: 'SUCCESS' });
       await flush();
-      expect(renderMountain.mock.lastCall?.[1]).toBe(2);
+      expect(trail.disabled).toBe(true);
+      expect(stalledFetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(8_000);
       expect(trail.disabled).toBe(false);
+      expect(renderMountain.mock.lastCall?.[1]).toBe(1);
+      expect(node('save-flag').disabled).toBe(true);
       expect(node('banner-title').textContent).toBe('Bandera guardada.');
+      act.mockRejectedValueOnce(pending);
+      trail.fire();
+      await flush();
+      settleRecovery({ status: 'UNKNOWN' });
+      await flush();
+      expect(trail.disabled).toBe(false);
+      expect(node('recovery-warning')).toHaveProperty('hidden', false);
+      expect(node('tx-explorer')).toHaveProperty('href', 'https://stellar.expert/explorer/testnet/tx/test-hash');
+      node('recheck').fire();
+      await flush();
+      const turn = { best: 0, camp: 1, camp_before: 0, expires_ledger: 721, flags: 0,
+        landslide: false, quetzal: false, quetzals: 0, roll: 4, summit: false, trail: 0, turns: 1 };
+      const returnValue = xdr.ScVal.scvMap(Object.entries(turn).map(([key, value]) => new xdr.ScMapEntry({
+        key: xdr.ScVal.scvSymbol(key), val: typeof value === 'boolean' ? xdr.ScVal.scvBool(value) : xdr.ScVal.scvU32(value),
+      })));
+      expect(transactions.decodeReturn(new Client({ contractId, networkPassphrase, rpcUrl }), 'play', returnValue)).toEqual(turn);
+      settleRecovery({ status: 'SUCCESS', returnValue });
+      await flush();
+      expect(node('banner-title').textContent).toContain('Dado: 4');
+      expect(node('recovery-warning')).toHaveProperty('hidden', true);
+      expect(act).toHaveBeenCalledTimes(4);
       expect(node('board-state').textContent).toContain('No pudimos consultar la tabla');
     } finally {
       vi.clearAllTimers();
       vi.useRealTimers();
       vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      vi.doUnmock('./bindings/src/index.js');
       vi.doUnmock('./game.ts');
       vi.doUnmock('./wallet.ts');
       vi.doUnmock('./flags.ts');
       vi.doUnmock('./mountain.ts');
     }
+  });
+});
+
+describe('recovery deadline', () => {
+  it('returns unknown within three minutes even when the status endpoint stalls', async () => {
+    vi.useFakeTimers();
+    try {
+      const poll = vi.fn(() => new Promise<never>(() => {}));
+      const done = vi.fn();
+      void transactions.resolvePending(poll, new transactions.PendingTxError('SUBMISSION_UNKNOWN', 'hash', 1)).then(done);
+      await vi.advanceTimersByTimeAsync(179_999);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toHaveBeenCalledWith({ status: 'UNKNOWN' });
+    } finally { vi.useRealTimers(); }
   });
 });
 
@@ -161,6 +228,22 @@ function fixture(fee = '100', restoreFee?: string) {
 }
 
 describe('submitAction', () => {
+  it('rejects an expired envelope locally without sending', async () => {
+    vi.useFakeTimers();
+    try {
+      const { run, sign, send } = fixture();
+      const original = sign.getMockImplementation()!;
+      sign.mockImplementationOnce(async unsigned => {
+        const signed = await original(unsigned);
+        const tx = TransactionBuilder.fromXDR(signed, networkPassphrase) as Transaction;
+        expect(Number(tx.timeBounds!.maxTime) - Math.floor(Date.now() / 1_000)).toBe(180);
+        vi.setSystemTime((Number(tx.timeBounds!.maxTime) + 1) * 1_000);
+        return signed;
+      });
+      await expect(run()).rejects.toMatchObject({ key: 'expired', code: 'TX_EXPIRED' });
+      expect(send).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
   it.each([['padded action', '13333267', undefined], ['restore', '100', '19999901']])(
     'rejects the over-cap %s before requesting a signature', async (_, fee, restoreFee) => {
       const { run, sign, send } = fixture(fee, restoreFee);
@@ -225,7 +308,7 @@ describe('submitAction', () => {
     try {
       const { run, send, poll } = fixture();
       const notFound = (latestLedger: number, latestLedgerCloseTime: number) => ({
-        status: rpc.Api.GetTransactionStatus.NOT_FOUND, latestLedger, latestLedgerCloseTime,
+        status: rpc.Api.GetTransactionStatus.NOT_FOUND, latestLedger, latestLedgerCloseTime, oldestLedger: 1,
       } as rpc.Api.GetTransactionResponse);
       poll.mockResolvedValue(notFound(1, 1));
       if (kind === 'lost send') send.mockRejectedValueOnce(new Error('lost response'));
@@ -254,6 +337,10 @@ describe('submitAction', () => {
       await vi.advanceTimersByTimeAsync(15_000);
       await expect(expiry).resolves.toEqual({ status: 'EXPIRED' });
       expect(poll).toHaveBeenCalledTimes(4);
+      poll.mockImplementation(async () => ({ ...notFound(24 + poll.mock.calls.length, first + 10), oldestLedger: 2 } as rpc.Api.GetTransactionResponse));
+      const missingHistory = transactions.resolvePending(poll, error);
+      await vi.advanceTimersByTimeAsync(180_000);
+      await expect(missingHistory).resolves.toEqual({ status: 'UNKNOWN' });
     } finally { vi.useRealTimers(); }
   });
 

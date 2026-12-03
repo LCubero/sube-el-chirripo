@@ -48,7 +48,7 @@ export async function signForPlayer(xdr: string, address: string) {
   if (account.address !== address) {
     throw new WalletError('changedAccount');
   }
-  const signed = await withDeadline(varial.signTransaction(xdr, { address, networkPassphrase }), 180_000);
+  const signed = await withDeadline(varial.signTransaction(xdr, { address, networkPassphrase }), 150_000);
   if (signed.error) {
     const error: unknown = signed.error;
     const detail = typeof error === 'string' ? error : (error as { message?: unknown }).message;

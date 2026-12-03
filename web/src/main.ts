@@ -1,10 +1,10 @@
 import './style.css';
 import type { Turn } from './bindings/src/index.js';
 import { contractId } from './config.ts';
-import { act, getStats, getBoard, recoverAction } from './game.ts';
+import { act, decodeTurn, getStats, getBoard, recoverAction } from './game.ts';
 import { flagIcon, flagNames } from './flags.ts';
 import { confirmationFailure, PendingTxError, TxError, type TxAction, type TxStep } from './tx.ts';
-import { camps, locale, preference, remember, t, toggleLocale, trails } from './i18n.ts';
+import { camps, locale, preference, remember, t, setLocale, trails } from './i18n.ts';
 import type { Message } from './i18n.ts';
 import { renderMountain } from './mountain.ts';
 import { connectWallet, disconnectWallet, onTestnet, WalletError, WrongNetworkError } from './wallet.ts';
@@ -17,7 +17,7 @@ const friendbot = el<HTMLAnchorElement>('friendbot');
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-trail]')];
 const contract = el<HTMLAnchorElement>('contract');
 contract.href = 'https://stellar.expert/explorer/testnet/contract/' + contractId;
-contract.textContent = contractId.slice(0, 4) + '…' + contractId.slice(-4);
+el('contract-label').textContent = contractId.slice(0, 4) + '…' + contractId.slice(-4);
 contract.title = contractId;
 
 let theme = preference('chirripo-theme', 'dark', 'light');
@@ -29,6 +29,11 @@ let lastStats: Awaited<ReturnType<typeof getStats>> | undefined;
 let board: Awaited<ReturnType<typeof getBoard>> | undefined;
 let boardFailed = false;
 let flagDraft: number | undefined;
+let confirmedFlag: number | undefined;
+let uncertain: { action: TxAction; error: PendingTxError } | undefined;
+const recheck = el<HTMLButtonElement>('recheck');
+const explorer = el<HTMLAnchorElement>('tx-explorer');
+const savedStyle = () => confirmedFlag ?? lastStats?.flag_style ?? 0;
 const picker = el<HTMLFieldSetElement>('picker');
 const saveFlag = el<HTMLButtonElement>('save-flag');
 const flagInputs = flagNames.map((name, style) => {
@@ -58,9 +63,12 @@ function updateCopy() {
   document.title = t('title');
   for (const node of document.querySelectorAll<HTMLElement>('[data-msg]')) node.textContent = t(node.dataset.msg as Message);
   for (const node of document.querySelectorAll<HTMLElement>('[data-label]')) node.setAttribute('aria-label', t(node.dataset.label as Message));
-  el('theme').textContent = t(theme === 'dark' ? 'light' : 'dark');
-  el('language').textContent = t('language');
-  el('language').lang = locale === 'es' ? 'en' : 'es';
+  const themeButton = el<HTMLButtonElement>('theme');
+  themeButton.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeButton.setAttribute('aria-label', t('dark'));
+  themeButton.title = t(theme === 'dark' ? 'light' : 'darkTooltip');
+  el('theme-icon').setAttribute('href', theme === 'dark' ? '#i-sun' : '#i-moon');
+  for (const lang of ['es', 'en'] as const) el('lang-' + lang).setAttribute('aria-pressed', String(locale === lang));
   el('rule-rows').replaceChildren(...trails.map((trail, index) => {
     const odds = t('odds', trail.denominator);
     const button = buttons[index];
@@ -99,7 +107,7 @@ function describeTurn(turn: Turn) {
 function renderBanner() {
   const tone = outcome ? (outcome.summit ? 'summit' : outcome.landslide ? 'danger' : 'safe')
     : txSteps.some(step => step === message) ? 'signing'
-    : message === 'wrongNetwork' || message === 'unconfirmed' || notices.includes('wrongNetwork') ? 'danger' : 'info';
+    : message === 'wrongNetwork' || message === 'unconfirmed' || message === 'expired' || message === 'outcomeUnknown' || notices.includes('wrongNetwork') ? 'danger' : 'info';
   const icon = { info: 'info', danger: 'alert', safe: 'check', signing: 'clock', summit: 'flag' }[tone];
   el('banner').dataset.tone = tone;
   document.getElementById('banner-icon')!.setAttribute('href', '#i-' + icon);
@@ -113,7 +121,9 @@ function renderBanner() {
 }
 
 function syncControls() {
-  connect.disabled = refresh.disabled = pending;
+  connect.disabled = refresh.disabled = recheck.disabled = pending;
+  el('recovery-warning').hidden = !uncertain;
+  if (uncertain) explorer.href = 'https://stellar.expert/explorer/testnet/tx/' + encodeURIComponent(uncertain.error.hash);
   connect.classList.toggle('connect', !player);
   const connectLabel = t(player ? 'disconnect' : 'connect');
   connect.setAttribute('aria-label', connectLabel);
@@ -124,9 +134,9 @@ function syncControls() {
   el('address').textContent = player ? shorten(player) : '';
   for (const button of buttons) button.disabled = pending || !player || !testnet;
   picker.disabled = pending || !player || !testnet;
-  const selected = flagDraft ?? lastStats?.flag_style ?? 0;
+  const selected = flagDraft ?? savedStyle();
   flagInputs.forEach((radio, style) => { radio.checked = style === selected; });
-  saveFlag.disabled = picker.disabled || selected === (lastStats?.flag_style ?? 0);
+  saveFlag.disabled = picker.disabled || selected === savedStyle();
 }
 
 function showStats() {
@@ -142,7 +152,7 @@ function showStats() {
     el(key).textContent = value == null || (key === 'best' && value === 0) ? t('empty') : String(value);
   }
   const mapCamp = summitPreview === undefined ? (stats?.camp ?? 0) : 6;
-  renderMountain(mapCamp, stats?.flag_style, altitude,
+  renderMountain(mapCamp, savedStyle(), altitude,
     t('mapDescription', camps.map(c => `${c.name} (${altitude(c.altitude)})`).join(', '), camps[mapCamp].name, stats?.flags ?? 0));
 }
 
@@ -210,7 +220,10 @@ async function refreshData(address: string | null, ticket: number) {
   void refreshBoard(ticket);
   const stats = address ? await getStats(address) : undefined;
   if (ticket !== revision) return;
-  if (stats) lastStats = stats;
+  if (stats) {
+    lastStats = stats;
+    if (stats.flag_style === confirmedFlag) confirmedFlag = undefined;
+  }
   showStats();
   syncControls();
 }
@@ -239,7 +252,8 @@ connect.addEventListener('click', () => void busy(async () => {
       player = null;
       testnet = false;
       lastStats = undefined;
-      flagDraft = undefined;
+      flagDraft = confirmedFlag = undefined;
+      uncertain = undefined;
       stopSummitPreview();
       showStats();
       showBoard();
@@ -266,6 +280,59 @@ refresh.addEventListener('click', () => void busy(async () => {
   await refreshPlayer(player);
 }));
 
+function showTurn(turn: Turn) {
+  outcome = turn;
+  lastStats = {
+    camp: turn.summit ? 0 : turn.camp, minutes: null,
+    flags: turn.flags, turns: turn.summit ? 0 : turn.turns, best: turn.best,
+    flag_style: savedStyle(), quetzals: turn.quetzals,
+  };
+  if (turn.summit) {
+    stopSummitPreview();
+    summitPreview = setTimeout(() => { summitPreview = undefined; showStats(); }, 3_200);
+  }
+  showStats();
+  renderBanner();
+}
+
+function confirmFlag(style: number) {
+  confirmedFlag = style;
+  flagDraft = undefined;
+  setMessage('flagSaved');
+  showStats();
+  syncControls();
+}
+
+async function checkAction(action: TxAction, error: PendingTxError) {
+  setMessage('pending', error.code);
+  const result = await recoverAction(error);
+  if (result.status === 'UNKNOWN') {
+    uncertain = { action, error };
+    setMessage('outcomeUnknown');
+    return;
+  }
+  if (uncertain?.error.hash === error.hash) uncertain = undefined;
+  if (result.status === 'FAILED') {
+    const failure = confirmationFailure(result, error.hash);
+    setMessage(failure.key, failure.code);
+  } else if (result.status === 'EXPIRED') {
+    setMessage('transactionExpired');
+  } else if (error.restoring) {
+    setMessage('restoreConfirmed');
+  } else if (action.method === 'set_flag') {
+    confirmFlag(action.style);
+  } else {
+    setMessage('transactionConfirmed');
+    try { if (result.returnValue) showTurn(decodeTurn(result.returnValue)); }
+    catch { console.warn('[chirripo]', 'INVALID_RETURN_VALUE', error.hash.slice(0, 8)); }
+  }
+  await refreshPlayer(action.player);
+}
+
+recheck.addEventListener('click', () => void busy(async () => {
+  if (uncertain) await checkAction(uncertain.action, uncertain.error);
+}));
+
 function runAction(makeAction: (player: string) => TxAction) {
   return busy(async () => {
     if (!player || !testnet) return;
@@ -277,21 +344,10 @@ function runAction(makeAction: (player: string) => TxAction) {
       const onStep = (step: TxStep) => setMessage(step);
       if (action.method === 'play') {
         const { value: turn } = await act(action, onStep);
-        outcome = turn;
-        lastStats = {
-          camp: turn.summit ? 0 : turn.camp, minutes: null,
-          flags: turn.flags, turns: turn.summit ? 0 : turn.turns, best: turn.best,
-          flag_style: lastStats?.flag_style ?? 0, quetzals: turn.quetzals,
-        };
-        if (turn.summit) {
-          summitPreview = setTimeout(() => { summitPreview = undefined; showStats(); }, 3_200);
-        }
-        showStats();
-        renderBanner();
+        showTurn(turn);
       } else {
         await act(action, onStep);
-        flagDraft = undefined;
-        setMessage('flagSaved');
+        confirmFlag(action.style);
       }
       await refreshPlayer(action.player);
     } catch (error) {
@@ -300,20 +356,7 @@ function runAction(makeAction: (player: string) => TxAction) {
         if (error instanceof WrongNetworkError) testnet = false;
         setMessage(error.key);
       } else if (error instanceof PendingTxError) {
-        setMessage('pending', error.code);
-        const result = await recoverAction(error);
-        if (result.status === 'FAILED') {
-          const failure = confirmationFailure(result, error.hash);
-          setMessage(failure.key, failure.code);
-        } else if (result.status === 'EXPIRED') {
-          setMessage('transactionExpired');
-        } else if (action.method === 'set_flag' && !error.restoring) {
-          flagDraft = undefined;
-          setMessage('flagSaved');
-        } else {
-          setMessage(error.restoring ? 'restoreConfirmed' : 'transactionConfirmed');
-        }
-        await refreshPlayer(action.player);
+        await checkAction(action, error);
       } else if (error instanceof TxError) {
         if (error.key === 'unfunded') {
           friendbot.href = 'https://friendbot.stellar.org/?addr=' + encodeURIComponent(action.player);
@@ -341,7 +384,9 @@ el('theme').addEventListener('click', () => {
   remember('chirripo-theme', theme);
   renderPreferences();
 });
-el('language').addEventListener('click', () => { toggleLocale(); renderPreferences(); });
+for (const lang of ['es', 'en'] as const) {
+  el('lang-' + lang).addEventListener('click', () => { setLocale(lang); renderPreferences(); });
+}
 renderPreferences();
 void refreshQuietly(true);
 setInterval(() => void refreshQuietly(), 30_000);

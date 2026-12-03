@@ -21,13 +21,13 @@ export type TxStep = 'preparing' | 'signature' | 'sending' | 'confirming';
 export type TxAction = { method: 'play'; player: string; trail: number }
   | { method: 'set_flag'; player: string; style: number };
 type TxIssue = 'unfunded' | 'restoreRequired' | 'simulationFailed' | 'resourceFailed'
-  | 'pending' | 'feeTooHigh' | 'invalidTrail' | 'invalidFlag' | 'unconfirmed';
+  | 'pending' | 'expired' | 'feeTooHigh' | 'invalidTrail' | 'invalidFlag' | 'unconfirmed';
 export class TxError extends Error {
   constructor(readonly key: TxIssue, readonly code: string, readonly hash?: string) { super(code); }
 }
 
 export class PendingTxError extends TxError {
-  constructor(code: 'SUBMISSION_UNKNOWN' | 'CONFIRMATION_TIMEOUT', readonly hash: string, readonly expiresAt: number, readonly restoring = false) {
+  constructor(code: 'SUBMISSION_UNKNOWN' | 'CONFIRMATION_TIMEOUT', readonly hash: string, readonly expiresAt: number, readonly restoring = false, readonly submissionLedger?: number) {
     super('pending', code, hash);
   }
 }
@@ -103,6 +103,10 @@ export function confirmationFailure(result: rpc.Api.GetFailedTransactionResponse
   return failure(result.diagnosticEventsXdr, resultCode(result.resultXdr), 'unconfirmed', hash);
 }
 
+export function decodeReturn<M extends TxAction['method']>(client: Client, method: M, value: xdr.ScVal) {
+  return client.spec.funcResToNative(method, value).unwrap() as (M extends 'play' ? Turn : null);
+}
+
 async function beforeDeadline<T>(task: Promise<T>, remaining: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -114,18 +118,21 @@ async function beforeDeadline<T>(task: Promise<T>, remaining: number) {
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-export async function resolvePending(getTransaction: rpc.Server['getTransaction'], { hash, expiresAt }: PendingTxError) {
+export async function resolvePending(getTransaction: rpc.Server['getTransaction'], { hash, expiresAt, submissionLedger }: PendingTxError) {
+  const deadline = Date.now() + 180_000;
   let firstLedgerAfterExpiry: number | undefined;
-  for (;;) {
-    const result = await beforeDeadline(getTransaction(hash).catch(() => undefined), 8_000);
+  while (Date.now() < deadline) {
+    const result = await beforeDeadline(getTransaction(hash).catch(() => undefined), Math.min(8_000, deadline - Date.now()));
     if (result?.status === rpc.Api.GetTransactionStatus.SUCCESS || result?.status === rpc.Api.GetTransactionStatus.FAILED) return result;
     // Require a subsequent closed ledger, not just another poll of the same ledger.
-    if (result?.status === rpc.Api.GetTransactionStatus.NOT_FOUND && result.latestLedgerCloseTime > expiresAt) {
+    if (result?.status === rpc.Api.GetTransactionStatus.NOT_FOUND && result.latestLedgerCloseTime > expiresAt
+      && submissionLedger !== undefined && result.oldestLedger <= submissionLedger) {
       firstLedgerAfterExpiry ??= result.latestLedger;
       if (result.latestLedger > firstLedgerAfterExpiry) return { status: 'EXPIRED' as const };
     }
-    await sleep(5_000);
+    await sleep(Math.min(5_000, Math.max(0, deadline - Date.now())));
   }
+  return { status: 'UNKNOWN' as const };
 }
 
 export async function submitAction<A extends TxAction>(action: A, { server, client, sign, onStep }: SubmitOptions):
@@ -137,7 +144,7 @@ export async function submitAction<A extends TxAction>(action: A, { server, clie
     onStep?.(next);
   }
   // Signs with the wallet, submits and waits (bounded) for a final status.
-  async function signSendConfirm(tx: Transaction) {
+  async function signSendConfirm(tx: Transaction, submissionLedger: number) {
     step('signature');
     const signed = TransactionBuilder.fromXDR(await sign(tx.toXDR()), passphrase);
     const expectedHash = tx.hash();
@@ -152,9 +159,10 @@ export async function submitAction<A extends TxAction>(action: A, { server, clie
     const txHash = Array.from(expectedHash, byte => byte.toString(16).padStart(2, '0')).join('');
     hash = txHash;
     const restoring = tx.operations[0].type === 'restoreFootprint';
+    if (expiresAt < Math.floor(Date.now() / 1_000)) throw new TxError('expired', 'TX_EXPIRED');
     step('sending');
     const sent = await server.sendTransaction(signed).catch(() => {
-      throw new PendingTxError('SUBMISSION_UNKNOWN', txHash, expiresAt, restoring);
+      throw new PendingTxError('SUBMISSION_UNKNOWN', txHash, expiresAt, restoring, submissionLedger);
     });
     if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') {
       const code = sent.errorResult ? resultCode(sent.errorResult) : sent.status;
@@ -170,7 +178,7 @@ export async function submitAction<A extends TxAction>(action: A, { server, clie
       if (result?.status === rpc.Api.GetTransactionStatus.SUCCESS) return result;
       await sleep(Math.min(5_000, Math.max(0, deadline - Date.now())));
     }
-    throw new PendingTxError('CONFIRMATION_TIMEOUT', txHash, expiresAt, restoring);
+    throw new PendingTxError('CONFIRMATION_TIMEOUT', txHash, expiresAt, restoring, submissionLedger);
   }
   try {
     step('preparing');
@@ -188,7 +196,7 @@ export async function submitAction<A extends TxAction>(action: A, { server, clie
       const account = await loadAccount();
       const built = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase })
         .addOperation(new Contract(contractId).call(method, ...client.spec.funcArgsToScVals(method, args)))
-        .setTimeout(120).build();
+        .setTimeout(180).build();
       const result = await server.simulateTransaction(built).catch(() => {
         throw new TxError('simulationFailed', 'RPC_UNAVAILABLE');
       });
@@ -203,8 +211,8 @@ export async function submitAction<A extends TxAction>(action: A, { server, clie
       checkFee(restoreData.resourceFee);
       // build() adds the preamble's resource fee to this inclusion fee.
       const restore = new TransactionBuilder(await loadAccount(), { fee: BASE_FEE, networkPassphrase })
-        .setSorobanData(restoreData).addOperation(Operation.restoreFootprint({})).setTimeout(120).build();
-      await signSendConfirm(restore);
+        .setSorobanData(restoreData).addOperation(Operation.restoreFootprint({})).setTimeout(180).build();
+      await signSendConfirm(restore, simulation.latestLedger);
       hash = undefined;
       ({ raw, simulation } = await simulate());
       if (rpc.Api.isSimulationRestore(simulation)) throw new TxError('restoreRequired', 'RESTORE_REQUIRED');
@@ -220,10 +228,11 @@ export async function submitAction<A extends TxAction>(action: A, { server, clie
       .setResourceFee(margin.fee.toString()).build();
     const assembled = rpc.assembleTransaction(raw, simulation).build();
     const tx = TransactionBuilder.cloneFrom(assembled, { fee: BASE_FEE }).setSorobanData(adjusted).build();
-    const result = await signSendConfirm(tx);
+    // The simulation ledger is a conservative pre-submission lower bound, even if send loses its response.
+    const result = await signSendConfirm(tx, simulation.latestLedger);
     const returned = result.returnValue;
     if (!returned) throw new TxError('unconfirmed', 'MISSING_RETURN_VALUE', hash);
-    const value = client.spec.funcResToNative(method, returned).unwrap() as ActionResult<A>;
+    const value = decodeReturn(client, method, returned) as ActionResult<A>;
     console.info('[chirripo]', 'SUCCESS', hash?.slice(0, 8));
     return { value, hash: hash as string };
   } catch (error) {
