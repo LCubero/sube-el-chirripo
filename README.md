@@ -123,4 +123,6 @@ Si despliegas tu propia copia, cambia el id del contrato en `web/src/config.ts`.
 ## Límites conocidos
 
 - Es un juego de Testnet sin apuestas: el azar del PRNG no sirve para dinero real.
-- Si un turno queda pendiente más de lo que la página espera, la página lo avisa, pero no sigue esa transacción. Antes de volver a jugar, revisa tu cuenta en el explorador.
+- Si no se puede confirmar un turno en 3 minutos (por ejemplo, porque la red no responde), la página lo marca como «desconocido», da el enlace al explorador y un botón «Comprobar de nuevo». Nunca reenvía un turno por su cuenta.
+- La página recuerda una sola transacción en duda a la vez. Si juegas en varias pestañas o encadenas fallos de red, revisa tu cuenta en el explorador.
+- Antes de firmar, la página rechaza cualquier comisión mayor a 2 XLM de prueba y verifica que la firma sea de tu cuenta.
