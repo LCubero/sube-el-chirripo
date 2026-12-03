@@ -296,7 +296,7 @@ button { font: inherit; }
 a { color: var(--accent); }
 a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .game { position: relative; isolation: isolate; display: grid; gap: 12px; padding: clamp(8px,2vw,24px);
-  grid-template-rows: auto auto minmax(180px,1fr) auto; min-height: 100svh; }
+  grid-template-rows: auto auto minmax(var(--scene-min-height, 180px),1fr) auto; min-height: 100svh; }
 #landscape { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .top,.stats,.dock { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); min-width: 0; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px 12px; }
@@ -372,6 +372,9 @@ dialog::backdrop { background: #13181ab8; }
 .player-stats > div { display: grid; gap: 4px; padding: 8px; background: var(--panel); border-radius: 6px; }
 .player-stats dd { font-size: 20px; font-weight: 800; color: var(--accent); }
 @media (width < 1024px) {
+  /* The trail uses six intervals over the scene height minus 66px.
+     Keep each interval at least 32px for the 14px labels and their padding. */
+  .game { --scene-min-height: 258px; }
   .stat-icon { display: none; }
 }
 @media (min-width: 1024px) {
@@ -380,7 +383,7 @@ dialog::backdrop { background: #13181ab8; }
 .wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .wallet button { padding: 6px 10px; }
 @media (max-width: 680px) {
-  .game { gap: 8px; grid-template-rows: auto auto minmax(194px,1fr) auto; }
+  .game { gap: 8px; }
   .top { flex-direction: column; align-items: stretch; padding: 8px 8px 12px; gap: 8px; }
   .menu { justify-content: space-between; }
   .stats { grid-template-columns: repeat(3,minmax(0,1fr)); }

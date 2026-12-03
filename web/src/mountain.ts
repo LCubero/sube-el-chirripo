@@ -34,7 +34,9 @@ const observer = new ResizeObserver(draw);
 observer.observe(scene);
 observer.observe(svgElement);
 
-function draw(){const svg = svgElement; const W=Math.round(svg.clientWidth),H=Math.round(svg.clientHeight);const area=scene.getBoundingClientRect(), stage=svg.getBoundingClientRect();
+function draw(){const svg = svgElement; const area=scene.getBoundingClientRect(), stage=svg.getBoundingClientRect();
+// Match the portrait viewport exactly so SVG font sizes and gaps stay in CSS pixels.
+const W=portrait.matches ? stage.width : Math.round(svg.clientWidth), H=portrait.matches ? stage.height : Math.round(svg.clientHeight);
 const left=area.left-stage.left, top=area.top-stage.top, width=area.width, height=area.height;
 if(!W||!H||!height)return;const key = `${W}/${H}/${left}/${top}/${width}/${height}/${portrait.matches}/${camp}/${flagStyle}/${altitude(1350)}/${summitName}`;if(key===lastDraw)return;lastDraw=key;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);const g=required('scenery'),r=required('route');g.replaceChildren();r.replaceChildren();const mobile=portrait.matches;const shape=(coords: number[][],fill: string)=>add(g,'path',{d:coords.map((p,i)=>(i?'L':'M')+(p[0]*W).toFixed(1)+' '+(p[1]*H).toFixed(1)).join(' ')+` L${W} ${H} L0 ${H} Z`,fill});add(g,'rect',{width:W,height:H,fill:'url(#sky)'});add(g,'circle',{cx:W*.78,cy:H*.24,r:Math.min(W*.27,170),fill:'url(#sun)'});add(g,'circle',{cx:W*.78,cy:H*.24,r:23,fill:'#f6cf9c',opacity:.75});
 shape([[0,.47],[.12,.35],[.23,.44],[.35,.27],[.45,.34],[.53,.19],[.62,.32],[.73,.15],[.81,.24],[.88,.12],[1,.35]],'#647677');
