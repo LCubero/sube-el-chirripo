@@ -60,7 +60,7 @@ pub fn live_climb(env: &Env, player: &Address) -> (Climb, bool) {
                     expires_ledger: 0,
                     turns: 0,
                     // Expiry replaces the hand before the next play.
-                    plays: stats.plays + u64::from(stored.is_some()),
+                    rev: stats.rev + u64::from(stored.is_some()),
                     hand: opening_hand(env, player, stats.flags),
                     guide: false,
                     boots: 0,

@@ -10,8 +10,8 @@ pub struct Climb {
     pub expires_ledger: u32,
     /// Net turns on this climb, including landslides and rests.
     pub turns: u32,
-    /// Persistent play revision to supply as `play`'s expected value.
-    pub plays: u64,
+    /// Opaque, strictly increasing hand revision; also advances on expiry and abandon, not a play count.
+    pub rev: u64,
     pub hand: (u32, u32, u32),
     pub guide: bool,
     pub boots: u32,
@@ -51,8 +51,8 @@ pub struct Turn {
 #[contracttype]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct PlayerStats {
-    /// Advances on every play and on abandoning a live hand.
-    pub plays: u64,
+    /// Opaque, strictly increasing hand revision; also advances on expiry and abandon, not a play count.
+    pub rev: u64,
     pub flags: u32,
     pub best: u32,
     pub quetzals: u32,

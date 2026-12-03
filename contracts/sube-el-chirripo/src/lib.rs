@@ -36,7 +36,7 @@ pub struct SubeElChirripo;
 
 #[contractimpl]
 impl SubeElChirripo {
-    /// Plays one card from the current hand at the expected play revision.
+    /// Plays one card if `expected` matches the current hand's `rev`, an opaque, strictly increasing hand revision that also advances on expiry and abandon (not a play count).
     pub fn play(env: Env, player: Address, card: u32, expected: u64) -> Result<Turn, Error> {
         player.require_auth();
         if card > BOOTS {
@@ -45,7 +45,7 @@ impl SubeElChirripo {
 
         let mut stats = storage::player(&env, &player);
         let (mut climb, fell) = storage::live_climb(&env, &player);
-        if expected != climb.plays {
+        if expected != climb.rev {
             return Err(Error::StaleTurn);
         }
         if !contains(climb.hand, card) {
@@ -103,8 +103,8 @@ impl SubeElChirripo {
         }
         .publish(&env);
 
-        stats.plays = climb.plays + 1;
-        climb.plays = stats.plays;
+        stats.rev = climb.rev + 1;
+        climb.rev = stats.rev;
         let mut totals = storage::totals(&env);
         let mut rows = storage::leaderboard(&env);
         stats.quetzals += u32::from(quetzal);
@@ -203,7 +203,7 @@ impl SubeElChirripo {
         let mut stats = storage::player(&env, &player);
         stats.falls += 1;
         // Invalidate signatures for the hand being discarded.
-        stats.plays += 1;
+        stats.rev += 1;
         storage::save_player(&env, &player, &stats);
         storage::touch_instance(&env);
     }
@@ -216,7 +216,7 @@ impl SubeElChirripo {
     /// The player's record (all zeros if none).
     pub fn player(env: Env, player: Address) -> PlayerStats {
         let mut stats = storage::player(&env, &player);
-        stats.plays = storage::live_climb(&env, &player).0.plays;
+        stats.rev = storage::live_climb(&env, &player).0.rev;
         stats
     }
 
