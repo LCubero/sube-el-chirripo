@@ -38,7 +38,7 @@ describe('write controls', () => {
     focus() {}
     dataset: Record<string, string> = {};
     parentElement = { title: '' };
-    classList = { add() {}, remove() {}, toggle() {} };
+    classList = { add: vi.fn(), remove() {}, toggle() {} };
     children: Node[] = [];
     open = false;
     showModal() { this.open = true; }
@@ -159,6 +159,19 @@ describe('write controls', () => {
     expect(transactions.decodeReturn(client, 'abandon', xdr.ScVal.scvVoid())).toBeNull();
     expect(() => transactions.decodeReturn(client, 'abandon', xdr.ScVal.scvBool(true))).toThrow();
   });
+
+  it('reveals a new hand once, even if a later deal repeats the same cards', () =>
+    withWriteControls(async ({ node, getStats, stats, flush }) => {
+      const { add } = node('hand').classList;
+      expect(add).toHaveBeenCalledExactlyOnceWith('deal');
+      node('refresh').fire();
+      await flush();
+      expect(add).toHaveBeenCalledTimes(1);
+      getStats.mockResolvedValue({ ...stats, rev: stats.rev + 1n });
+      node('refresh').fire();
+      await flush();
+      expect(add).toHaveBeenNthCalledWith(2, 'deal');
+    }));
 
   it('mounts only dealt card buttons and refuses a click from an undealt button', () =>
     withWriteControls(async ({ node, cardButtons, act, flush }) => {

@@ -350,13 +350,31 @@ button.trail { display: grid; text-align: center; padding: clamp(2px,.55vw,8px) 
 button.trail[data-card="0"] { --face: var(--roca); --face-end: var(--granito-noche); --risk: var(--frailejon); --frame: var(--risk); }
 button.trail[data-card="1"] { --face: var(--madera-rotulo); --face-end: var(--granito-noche); --risk: var(--ocre-rotulo); --frame: var(--risk); }
 button.trail[data-card="2"] { --face: var(--danger-bg); --face-end: var(--granito-noche); --risk: var(--tierra); --frame: var(--risk); }
-:root[data-theme="light"] button.trail[data-card="2"] { --face: var(--madera-rotulo); }
-button.trail:disabled { border-style: dashed; }
+:root[data-theme="light"] button.trail[data-card="2"]:not(:disabled) { --face: var(--madera-rotulo); }
+button.trail { grid-area: 1 / 1; position: relative; backface-visibility: hidden; }
+.card-info { grid-area: 2 / 1; }
+.card-back { grid-area: 1 / 1; z-index: 1; display: grid; place-items: center; pointer-events: none;
+  border: 1px solid var(--button-frame); border-radius: 15px 15px 0 0;
+  background: var(--panel); color: var(--accent); opacity: 0; backface-visibility: hidden; }
+.card-back svg { width: 62%; max-width: 88px; }
+button.trail:disabled { --face: var(--button-muted-face); --face-end: var(--button-muted-face);
+  --control-ink: var(--button-muted-ink); --frame: var(--button-frame); --rest: none; }
+button.trail:disabled .card-highlight { color: var(--accent); }
 button.trail.picked { transform: translateY(-3px); }
 .trail-art { display: none; }
 .trail-name { display: block; font-size: clamp(12px,2.75vw,16px); }
 button.trail.rare { outline: 1px solid var(--ocre-rotulo); outline-offset: -3px; }
 button.trail.rare:focus-visible { outline-offset: 2px; }
+/* Keep foil inside the frame and outside the readable face copy. */
+button.trail.rare::after { content: ''; position: absolute; inset: 14% 3px;
+  pointer-events: none; opacity: 0;
+  background: linear-gradient(165deg,transparent 35%,var(--cielo),var(--frailejon),var(--ocre-rotulo),transparent 65%) left / 2px 100% no-repeat; }
+.deal .rare::after { animation: card-foil 540ms ease-out var(--flip-delay); }
+@keyframes card-foil {
+  0%, 45% { opacity: 0; transform: translateY(-6px); }
+  74% { opacity: .75; }
+  to { opacity: 0; transform: translateY(6px); }
+}
 button.trail > span { display: grid; grid-template-rows: auto minmax(0,1fr); min-width: 0; min-height: 0; line-height: 1.08; }
 .trail-mobile { display: flex; flex-direction: column; justify-content: space-evenly; min-height: 0;
   font-size: clamp(11px,2.6vw,14px); }
@@ -388,11 +406,21 @@ button.card-info { justify-self: center; width: 44px; height: 44px; min-height: 
   .banner { min-height: 94px; }
 }
 .connect-short { display: none; }
-.deal > .card-slot { animation: deal-in 260ms ease-out both; }
-.deal > .card-slot:nth-child(2) { animation-delay: 25ms; }
-.deal > .card-slot:nth-child(3) { animation-delay: 50ms; }
+.deal > .card-slot { --flip-delay: 0ms; }
+.deal > .card-slot:nth-child(2) { --flip-delay: 25ms; }
+.deal > .card-slot:nth-child(3) { --flip-delay: 50ms; }
+.deal .trail:not(:focus-visible) { animation: card-front 440ms ease-in-out var(--flip-delay) backwards; }
+.deal .card-back { animation: card-back 440ms ease-in-out var(--flip-delay) backwards; }
+.card-slot:has(> .trail:focus-visible) .card-back { opacity: 0; animation: none; }
+@keyframes card-front {
+  from { transform: perspective(700px) rotateY(-180deg); }
+  to { transform: perspective(700px) rotateY(0deg); }
+}
+@keyframes card-back {
+  from { transform: perspective(700px) rotateY(0deg); opacity: 1; }
+  to { transform: perspective(700px) rotateY(180deg); opacity: 1; }
+}
 .rested .banner-symbol:first-child { animation: pitch-tent 340ms ease-out; }
-@keyframes deal-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes pitch-tent { 50% { transform: translateY(-3px) scale(1.15); } }
 .recovery-warning { border-radius: 6px; font-size: 14px; }
 .recovery-warning a { min-height: 44px; }

@@ -52,7 +52,11 @@ const cardSlots = buttons.map((button, id) => {
   info.setAttribute('aria-haspopup', 'dialog');
   info.textContent = 'ⓘ';
   info.addEventListener('click', () => { inspectedCard = id; showCardDetail(); });
-  slot.append(button, info);
+  const back = document.createElement('div');
+  back.className = 'card-back';
+  back.setAttribute('aria-hidden', 'true');
+  back.innerHTML = '<svg viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 35 16 24 21 27 28 13 36 11 42 23 47 21 60 35Z"/><path d="M12 41h40M26 35l9-8-5-4 6-12"/><circle cx="49" cy="10" r="3" fill="currentColor" stroke="none"/></svg>';
+  slot.append(button, info, back);
   return { slot, info };
 });
 let shownHand = '';
@@ -398,6 +402,8 @@ async function refreshData(address: string | null, ticket: number) {
       noticedExpiry = previous.expires_ledger;
     }
     if (expiryNotice) renderBanner();
+    // A confirmed refresh of the provisional hand must not replay its reveal.
+    dealPending ||= !previous || stats.rev !== previous.rev || stats.hand.join() !== previous.hand.join();
     lastStats = stats;
     if (stats.flag_style === confirmedFlag) confirmedFlag = undefined;
     if (stats.nick === confirmedNick) confirmedNick = undefined;
