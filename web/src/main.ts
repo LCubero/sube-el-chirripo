@@ -13,12 +13,14 @@ import { setupIntroCarousel } from './intro.ts';
 import { artUrl } from './assets.ts';
 import { initialScreen, navigate, type Destination } from './screens.ts';
 import { renderMountain } from './mountain.ts';
+import { setupMilestonePanel } from './milestone-panel.ts';
 import { animateMarker, animateLandslide, animateSummit, animateQuetzal, showDie } from './effects.ts';
 import { shouldReduceMotion } from './preferences.ts';
 import { createSound } from './sound.ts';
 import { connectWallet, disconnectWallet, onTestnet, WalletError, WrongNetworkError } from './wallet.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const renderMilestones = setupMilestonePanel(value => t('altitude', value));
 const sound = createSound();
 const soundButton = el<HTMLButtonElement>('sound');
 const landscape = document.querySelector<SVGSVGElement>('#landscape')!;
@@ -353,9 +355,9 @@ function showStats() {
       : key === 'best' ? t('turnsCount', String(value)) : String(value);
   }
   el('stat-average').textContent = stats ? averageTurns(stats.turns_total, stats.flags) : t('empty');
-  renderMountain(step, savedStyle(), altitude,
-    t('mapDescription', camps.map(c => `${c.name} (${altitude(c.altitude)})`).join(', '), `${camp.name} · ${t('stepCount', step, SUMMIT_STEP)}`, stats?.flags ?? 0),
-    t('summitCamp'));
+  renderMilestones(step);
+  renderMountain(step, savedStyle(),
+    t('mapDescription', camps.map(c => `${c.name} (${altitude(c.altitude)})`).join(', '), `${camp.name} · ${t('stepCount', step, SUMMIT_STEP)}`, stats?.flags ?? 0));
 }
 
 function setMessage(next: Message, code?: string) {

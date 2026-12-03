@@ -5,18 +5,23 @@ export const routeSteps = (current: number) => Array.from({ length: SUMMIT_STEP 
   step: index + 1, current: current === index + 1,
 }));
 
+const routeDistances = new WeakMap<SVGPathElement, number[]>();
+
+export function setRouteDistances(path: SVGPathElement, start: string, legs: string[]) {
+  const part = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  const distances = [0];
+  for (let end = 2; end <= legs.length; end += 2) {
+    part.setAttribute('d', [start, ...legs.slice(0, end)].join(' '));
+    distances.push(part.getTotalLength());
+  }
+  routeDistances.set(path, distances);
+}
+
 // Same arc-length midpoint for the marker, progress line and animations.
 export function distanceAtStep(path: SVGPathElement, step: number) {
-  const segments = path.getAttribute('d')!.split('Q');
-  const prefix = (camp: number) => {
-    if (camp === 0) return 0;
-    const part = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    part.setAttribute('d', segments.slice(0, camp + 1).join('Q'));
-    return part.getTotalLength();
-  };
+  const distances = routeDistances.get(path)!;
   const camp = campAtStep(step);
-  const distance = prefix(camp);
-  return step % 2 ? (distance + prefix(camp + 1)) / 2 : distance;
+  return step % 2 ? (distances[camp] + distances[camp + 1]) / 2 : distances[camp];
 }
 
 export function validateNick(input: string) {
