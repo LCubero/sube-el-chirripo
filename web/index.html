@@ -49,8 +49,7 @@
 <div class="session">
 <button type="button" class="icon-action" id="abandon" data-open="abandon" data-label="abandon" aria-haspopup="dialog" disabled><svg aria-hidden="true"><use href="#i-external"/></svg></button>
 <button type="button" class="icon-action" data-open="options" data-label="options" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
-<button type="button" class="icon-action" id="header-wallet" data-open="wallet" data-label="wallet" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span data-msg="headerConnect"></span></button>
-<button type="button" class="icon-action logout" id="logout" data-label="disconnect" hidden><svg aria-hidden="true"><use href="#i-power"/></svg><span data-msg="disconnect"></span></button>
+<button type="button" class="icon-action" id="header-wallet"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span data-msg="connectShort"></span></button>
 </div>
 </header>
 <section id="intro" class="intro" aria-labelledby="intro-title" hidden>
@@ -173,9 +172,8 @@
 <div class="preference-row "><svg class="panel-icon" aria-hidden="true"><use href="#i-info"/></svg><div class="preference-copy"><strong data-msg="language"></strong><p data-msg="languageHelp"></p></div><div class="preference-choices" role="group" data-label="language"><button type="button" id="lang-es" aria-pressed="false" lang="es" aria-label="Español">ES</button><button type="button" id="lang-en" aria-pressed="false" lang="en" aria-label="English">EN</button></div></div>
 <div class="preference-row "><svg class="panel-icon" aria-hidden="true"><use href="#i-speaker"/></svg><div class="preference-copy"><strong data-msg="sound"></strong><p data-msg="soundHelp"></p></div><button type="button" id="sound" data-label="sound" aria-pressed="false"></button></div>
 <div class="preference-row "><svg class="panel-icon" aria-hidden="true"><use href="#i-refresh"/></svg><div class="preference-copy"><strong data-msg="motion"></strong><p id="motion-help" data-msg="motionHelp"></p></div><button type="button" id="motion" data-label="motion" aria-pressed="false"></button></div>
-<div class="preference-row position-row"><svg class="panel-icon" aria-hidden="true"><use href="#i-chart"/></svg><div class="preference-copy"><strong data-msg="panelPosition"></strong><p data-msg="panelPositionHelp"></p></div><div class="preference-choices" role="group" data-label="panelPosition"><button type="button" id="panel-top" aria-pressed="false" data-msg="panelTop"></button><button type="button" id="panel-left" aria-pressed="false" data-msg="panelLeft"></button></div></div>
 
-</div><footer class="footer"><span class="note" data-msg="footer"></span><span><span data-msg="contract"></span> <a class="contract icon-action" id="contract" target="_blank" rel="noopener noreferrer"><span id="contract-label"></span><svg aria-hidden="true"><use href="#i-external"/></svg></a></span></footer>
+</div><button type="button" id="wallet-details" class="icon-action" data-open="wallet" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span data-msg="wallet"></span></button><footer class="footer"><span class="note" data-msg="footer"></span><span><span data-msg="contract"></span> <a class="contract icon-action" id="contract" target="_blank" rel="noopener noreferrer"><span id="contract-label"></span><svg aria-hidden="true"><use href="#i-external"/></svg></a></span></footer>
 </div></dialog>
 <section id="panel-help" class="expedition-screen" aria-labelledby="title-help" hidden>
 <header class="expedition-heading"><svg aria-hidden="true"><use href="#ref-book"/></svg><div><h2 id="title-help" tabindex="-1" data-msg="guideTitle"></h2><p data-msg="goal"></p></div></header>
@@ -197,7 +195,7 @@
 </article></section>
 </main>
 <footer class="homefoot"><span data-msg="title"></span><span data-msg="footer"></span></footer></div>
-<dialog id="panel-wallet" aria-labelledby="title-wallet"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-wallet"/></svg><h2 id="title-wallet" data-msg="wallet"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><span class="network" data-msg="network"></span><div class="wallet" id="wallet"><button class="connect icon-action" id="connect"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span class="connect-full"></span><span class="connect-short"></span></button><span class="address" id="address" hidden></span><button id="refresh" hidden data-msg="refresh"></button></div></div></dialog>
+<dialog id="panel-wallet" aria-labelledby="title-wallet"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-wallet"/></svg><h2 id="title-wallet" data-msg="wallet"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><span class="network" data-msg="network"></span><div class="wallet" id="wallet"><span class="address" id="address" hidden></span><button id="refresh" hidden data-msg="refresh"></button></div></div></dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

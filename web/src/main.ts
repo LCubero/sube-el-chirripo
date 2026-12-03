@@ -36,10 +36,9 @@ document.addEventListener('click', event => {
   if (event.isTrusted && !soundButton.contains(event.target as Node)) sound.unlock();
 }, { capture: true });
 
-const connect = el<HTMLButtonElement>('connect');
+const headerWallet = el<HTMLButtonElement>('header-wallet');
 const intro = el('intro');
 const introConnect = el<HTMLButtonElement>('intro-connect');
-const logout = el<HTMLButtonElement>('logout');
 const game = document.querySelector<HTMLElement>('.game')!;
 for (const art of ['hero', 'hiker', 'bird'] as const) {
   game.style.setProperty(`--${art}-art`, `url("${artUrl(art)}")`);
@@ -146,7 +145,6 @@ el('contract-label').textContent = contractId.slice(0, 4) + '…' + contractId.s
 contract.title = contractId;
 
 let theme = preference('chirripo-theme', 'dark', 'light');
-let panelPosition = preference('chirripo-panel', 'top', 'left');
 let motionPreference = preference('chirripo-motion', 'system', 'reduce');
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const motionButton = el<HTMLButtonElement>('motion');
@@ -164,12 +162,6 @@ motionButton.addEventListener('click', () => {
   remember('chirripo-motion', motionPreference);
   showMotionPreference();
 });
-function showPanelPosition() {
-  document.documentElement.dataset.panel = panelPosition;
-  for (const position of ['top', 'left'] as const) {
-    el('panel-' + position).setAttribute('aria-pressed', String(panelPosition === position));
-  }
-}
 let player: string | null = null;
 let testnet = false;
 let pending = false;
@@ -235,7 +227,6 @@ function updateCopy() {
   }
   showSoundPreference();
   showMotionPreference();
-  showPanelPosition();
   for (const lang of ['es', 'en'] as const) el('lang-' + lang).setAttribute('aria-pressed', String(locale === lang));
   showNickHint();
   el('rule-rows').replaceChildren(...trails.map((trail, id) => {
@@ -349,25 +340,22 @@ function renderBanner() {
 }
 
 function syncControls() {
-  const walletLabel = el('header-wallet').querySelector('span')!;
-  walletLabel.textContent = t(player ? 'wallet' : 'headerConnect');
-  walletLabel.dataset.msg = player ? 'wallet' : 'headerConnect';
-  el('header-wallet').setAttribute('aria-label', walletLabel.textContent);
+  const walletAction = player ? 'disconnect' : 'connectShort';
+  const walletLabel = headerWallet.querySelector('span')!;
+  walletLabel.textContent = t(walletAction);
+  walletLabel.dataset.msg = walletAction;
+  headerWallet.setAttribute('aria-label', walletLabel.textContent);
+  headerWallet.querySelector('use')!.setAttribute('href', player ? '#i-power' : '#i-wallet');
+  headerWallet.classList.toggle('disconnect', Boolean(player));
+  el('wallet-details').hidden = !player;
   el('abandon').hidden = !player;
   introConnect.hidden = Boolean(player);
   introPlay.hidden = !player;
   el('expedition-connect-note').hidden = Boolean(player);
-  introConnect.disabled = connect.disabled = refresh.disabled = recheck.disabled = pending;
+  introConnect.disabled = headerWallet.disabled = refresh.disabled = recheck.disabled = pending;
   el('recovery-warning').hidden = !uncertain;
   if (uncertain) explorer.href = 'https://stellar.expert/explorer/testnet/tx/' + encodeURIComponent(uncertain.error.hash);
-  connect.classList.toggle('connect', !player);
-  const connectLabel = t(player ? 'disconnect' : 'connect');
-  connect.setAttribute('aria-label', connectLabel);
-  connect.querySelector('.connect-full')!.textContent = connectLabel;
-  connect.querySelector('.connect-short')!.textContent = t(player ? 'disconnect' : 'connectShort');
-  el('address').hidden = refresh.hidden = logout.hidden = !player;
-  logout.disabled = pending;
-  logout.title = t('disconnect');
+  el('address').hidden = refresh.hidden = !player;
   el('address').classList.toggle('wrong', Boolean(player && !testnet));
   el('address').textContent = player ? shorten(player) : '';
   renderHand();
@@ -615,8 +603,7 @@ async function toggleWallet(origin: HTMLButtonElement) {
   });
   if (!player && !intro.hidden && document.activeElement === document.body) introConnect.focus();
 }
-connect.addEventListener('click', () => void toggleWallet(connect));
-logout.addEventListener('click', () => { if (player) void toggleWallet(logout); });
+headerWallet.addEventListener('click', () => void toggleWallet(headerWallet));
 introConnect.addEventListener('click', () => void toggleWallet(introConnect));
 
 refresh.addEventListener('click', () => void busy(async () => {
@@ -939,13 +926,6 @@ for (const choice of ['dark', 'light'] as const) {
     theme = choice;
     remember('chirripo-theme', theme);
     renderPreferences();
-  });
-}
-for (const position of ['top', 'left'] as const) {
-  el('panel-' + position).addEventListener('click', () => {
-    panelPosition = position;
-    remember('chirripo-panel', position);
-    showPanelPosition();
   });
 }
 for (const lang of ['es', 'en'] as const) {

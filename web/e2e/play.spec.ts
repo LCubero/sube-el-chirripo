@@ -84,8 +84,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
     if (fromIntro) {
       await intro.getByRole('button', { name: 'Conectar Varial' }).click();
     } else {
-      await open('wallet');
-      await page.locator('#connect').click();
+      await page.locator('#header-wallet').click();
     }
     await expect(intro).toBeHidden();
     await expect(banner).toHaveText('Billetera conectada.');
@@ -227,14 +226,11 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await expect(root).toHaveAttribute('data-motion', 'reduce');
       await sound.click();
       await expect(sound).toHaveAttribute('aria-pressed', 'true');
-      await page.locator('#panel-left').click();
-      await expect(root).toHaveAttribute('data-panel', 'left');
       await close();
       await page.reload();
       await expect(root).toHaveAttribute('data-theme', 'light');
       await expect(lightTheme).toHaveAttribute('aria-pressed', 'true');
       await expect(root).toHaveAttribute('data-motion', 'reduce');
-      await expect(root).toHaveAttribute('data-panel', 'left');
       await expect(sound).toHaveAttribute('aria-pressed', 'true');
       await expect(intro).toBeVisible();
       await connect(true);
@@ -264,7 +260,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await summit.locator('[data-close]').click();
       await expect(summit).toBeHidden();
       await expect(page.locator('#intro')).toBeVisible();
-      await expect(page.locator('#logout')).toBeVisible();
+      await expect(page.locator('#header-wallet')).toHaveAccessibleName('Desconectar');
       const resume = page.getByRole('button', { name: 'Iniciar subida' });
       await expect(page.locator('#intro-title')).toBeFocused();
       await resume.click();
@@ -384,47 +380,24 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       for (const button of await cards.all()) await expect(button).toBeDisabled();
       expect(submissions.attempted).toBe(before);
       await page.evaluate(() => { delete window.__E2E_NETWORK__; });
-      await open('wallet');
+      await open('options');
+      await page.locator('#wallet-details').click();
       await page.locator('#refresh').click();
       await controls(true);
     });
-    await step('05b-left-panel', async () => {
-      // S58: the hand keeps the same centre when the stats move to the left rail.
-      const centre = async () => {
-        const box = (await page.locator('.dock').boundingBox())!;
-        const hand = (await page.locator('#hand').boundingBox())!;
-        return [box.x + box.width / 2, hand.x + hand.width / 2];
-      };
-      const top = await centre();
-      await open('options');
-      await page.locator('#panel-left').click();
-      await close();
-      const left = await centre();
-      const stats = (await page.locator('.stats').boundingBox())!;
-      const dock = (await page.locator('.dock').boundingBox())!;
-      expect(Math.abs(left[0] - top[0]), 'dock centre shift').toBeLessThanOrEqual(1);
-      expect(Math.abs(left[1] - top[1]), 'hand centre shift').toBeLessThanOrEqual(1);
-      expect(dock.x, 'dock must not cover the left rail').toBeGreaterThanOrEqual(stats.x + stats.width);
-      await open('options');
-      await page.locator('#panel-top').click();
-      await close();
-    });
     await step('06-mobile', async () => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await open('options');
-      await expect(page.locator('#panel-left')).toBeHidden();
-      await close();
       await play(await preferred());
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, 'horizontal overflow in CSS pixels').toBeLessThanOrEqual(0);
       // S57: a visible way out in the header disconnects without opening the wallet panel.
-      const logout = page.locator('#logout');
+      const logout = page.locator('#header-wallet');
       await expect(logout).toBeVisible();
       await expect(logout).toHaveAccessibleName('Desconectar');
       const beforeLogout = submissions.attempted;
       await logout.click();
       await expect(intro).toBeVisible();
-      await expect(logout).toBeHidden();
+      await expect(logout).toHaveAccessibleName('Conectar');
       expect(submissions.attempted).toBe(beforeLogout);
     });
   } finally {

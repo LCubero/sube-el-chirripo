@@ -62,7 +62,7 @@ describe('write controls', () => {
     try {
       vi.resetModules();
       await import('./main.ts');
-      ui.node('connect').fire();
+      ui.node('header-wallet').fire();
       await ui.flush();
       await check(ui);
     } finally {
@@ -134,7 +134,7 @@ describe('write controls', () => {
       return { act, decodeTurn: real.decodeTurn, getStats, getBoard, recoverAction };
     });
     vi.doMock('./wallet.ts', async importOriginal => ({ ...await importOriginal<typeof import('./wallet.ts')>(),
-      WalletError, connectWallet: async () => player, onTestnet: async () => true,
+      WalletError, connectWallet: async () => player, disconnectWallet: async () => {}, onTestnet: async () => true,
     }));
     vi.doMock('./flags.ts', () => ({ flagNames: ['costaRica', 'flagSummits', 'flagForest'], flagIcon: () => new Node() }));
     vi.doMock('./mountain.ts', () => ({ renderMountain }));
@@ -267,6 +267,22 @@ describe('write controls', () => {
       expect(renderMountain.mock.lastCall?.[0]).toBe(0);
     }));
 
+  it('disconnects and reconnects using the same header button', () =>
+    withWriteControls(async ({ node, flush }) => {
+      const wallet = node('header-wallet');
+      expect(wallet.attributes.get('aria-label')).toBe('Desconectar');
+      wallet.fire();
+      await flush();
+      expect(wallet.attributes.get('aria-label')).toBe('Conectar');
+      expect(node('address').hidden).toBe(true);
+      expect(node('intro').hidden).toBe(false);
+      wallet.fire();
+      await flush();
+      expect(wallet.attributes.get('aria-label')).toBe('Desconectar');
+      expect(node('address').hidden).toBe(false);
+      expect(node('intro').hidden).toBe(true);
+    }));
+
   it('returns to connected Inicio when the summit is dismissed', () =>
     withWriteControls(async ({ node, trail, stats, getStats, act, flush }) => {
       getStats.mockResolvedValue({ ...stats, camp: 11, expires_ledger: 720 });
@@ -290,7 +306,7 @@ describe('write controls', () => {
       expect(node('intro').hidden).toBe(false);
       expect(node('intro-title').focus).toHaveBeenCalledOnce();
       expect(node('intro-play').hidden).toBe(false);
-      expect(node('logout').hidden).toBe(false);
+      expect(node('header-wallet').attributes.get('aria-label')).toBe('Desconectar');
       node('intro-play').fire();
       expect(node('intro').hidden).toBe(true);
       expect(node('step-count').textContent).toBe('Paso 0 de 12');

@@ -78,7 +78,9 @@ function draw() {
   add(stops, 'image', {
     class: 'flag-icon', 'data-summit-flag': '', 'aria-hidden': 'true',
     href: flagUrl(flagStyle ?? 0), preserveAspectRatio: 'xMidYMid meet',
-    x: peak.x + 10 * unit, y: peak.y - 28 * unit, width: 24 * unit, height: 34 * unit,
+    // Keep the banner next to the summit dot with clearance from the atlas edge.
+    x: peak.x + 13 * unit, y: Math.max(6 * unit, peak.y - 28 * unit),
+    width: 24 * unit, height: 34 * unit,
   });
 }
 
