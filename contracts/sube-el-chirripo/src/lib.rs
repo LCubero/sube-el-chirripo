@@ -170,8 +170,10 @@ impl SubeElChirripo {
             let mut row = rows.get_unchecked(index as u32);
             row.flag_style = style;
             rows.set(index as u32, row);
-            storage::save_leaderboard(&env, &rows);
         }
+        // Always write: the instance must be in the write footprint even if the
+        // player joins the board between simulation and execution.
+        storage::save_leaderboard(&env, &rows);
         storage::touch_instance(&env);
         FlagSet { player, style }.publish(&env);
         Ok(())
