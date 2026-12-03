@@ -8,38 +8,47 @@ export class WalletError extends Error {
 }
 export class WrongNetworkError extends WalletError {}
 
+async function withDeadline<T>(call: Promise<T>, ms = 15_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([call, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new WalletError('walletTimeout')), ms);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
 function check(result: { error?: unknown }, message: Message) {
   if (result.error) throw new WalletError(message);
 }
 
 export async function connectWallet() {
-  const connection = await varial.isConnected();
+  const connection = await withDeadline(varial.isConnected());
   if (!connection.isConnected) return null;
   check(connection, 'detectError');
-  const access = await varial.requestAccess();
+  const access = await withDeadline(varial.requestAccess());
   check(access, 'accessError');
   if (!access.address) throw new WalletError('addressError');
   return access.address;
 }
 
 export async function disconnectWallet() {
-  check(await varial.disconnect(), 'disconnectError');
+  check(await withDeadline(varial.disconnect()), 'disconnectError');
 }
 
 export async function onTestnet() {
-  const network = await varial.getNetwork();
+  const network = await withDeadline(varial.getNetwork());
   check(network, 'networkError');
   return network.networkPassphrase === networkPassphrase;
 }
 
 export async function signForPlayer(xdr: string, address: string) {
   if (!await onTestnet()) throw new WrongNetworkError('wrongNetwork');
-  const account = await varial.getAddress();
+  const account = await withDeadline(varial.getAddress());
   check(account, 'accountError');
   if (account.address !== address) {
     throw new WalletError('changedAccount');
   }
-  const signed = await varial.signTransaction(xdr, { address, networkPassphrase });
+  const signed = await withDeadline(varial.signTransaction(xdr, { address, networkPassphrase }), 180_000);
   if (signed.error) {
     const error: unknown = signed.error;
     const detail = typeof error === 'string' ? error : (error as { message?: unknown }).message;

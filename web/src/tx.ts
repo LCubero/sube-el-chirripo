@@ -1,6 +1,11 @@
-import { BASE_FEE, Contract, Operation, SorobanDataBuilder, Transaction, TransactionBuilder, rpc } from '@stellar/stellar-sdk';
-import type { xdr } from '@stellar/stellar-sdk';
+import { BASE_FEE, Contract, Keypair, Operation, SorobanDataBuilder, Transaction, TransactionBuilder, rpc, xdr } from '@stellar/stellar-sdk';
 import type { Client, Turn } from './bindings/src/index.js';
+
+export const MAX_TOTAL_FEE_STROOPS = 20_000_000;
+
+function checkFee(resourceFee: bigint) {
+  if (BigInt(BASE_FEE) + resourceFee > MAX_TOTAL_FEE_STROOPS) throw new TxError('feeTooHigh', 'FEE_CAP');
+}
 
 export type ResourceBudget = { instructions: number; diskReadBytes: number; writeBytes: number; fee: bigint };
 export function resourceMargin(budget: ResourceBudget): ResourceBudget {
@@ -16,9 +21,15 @@ export type TxStep = 'preparing' | 'signature' | 'sending' | 'confirming';
 export type TxAction = { method: 'play'; player: string; trail: number }
   | { method: 'set_flag'; player: string; style: number };
 type TxIssue = 'unfunded' | 'restoreRequired' | 'simulationFailed' | 'resourceFailed'
-  | 'pending' | 'invalidTrail' | 'invalidFlag' | 'unconfirmed';
+  | 'pending' | 'feeTooHigh' | 'invalidTrail' | 'invalidFlag' | 'unconfirmed';
 export class TxError extends Error {
   constructor(readonly key: TxIssue, readonly code: string, readonly hash?: string) { super(code); }
+}
+
+export class PendingTxError extends TxError {
+  constructor(code: 'SUBMISSION_UNKNOWN' | 'CONFIRMATION_TIMEOUT', readonly hash: string, readonly expiresAt: number, readonly restoring = false) {
+    super('pending', code, hash);
+  }
 }
 
 type SubmitOptions = {
@@ -51,6 +62,26 @@ function classify(events: xdr.DiagnosticEvent[] | undefined, reason: string, fal
   return fallback;
 }
 
+function diagnosticCode(events: xdr.DiagnosticEvent[] | undefined, reason: string) {
+  function strings(value: xdr.ScVal): string[] {
+    if (value.type === 'scvString' || value.type === 'scvSymbol') return [value.value];
+    if (value.type === 'scvVec') return (value.value ?? []).flatMap(strings);
+    return [];
+  }
+  const text = [reason, ...(events ?? []).flatMap(({ event }) => {
+    const { topics, data } = event.body.value;
+    return [...topics, data].flatMap(strings);
+  })].join(' ');
+  if (/outside of the footprint/i.test(text)) return 'FOOTPRINT';
+  if (/resources exceeds|resource_limit_exceeded/i.test(text)) return 'RESOURCES';
+}
+
+function failure(events: xdr.DiagnosticEvent[] | undefined, reason: string, fallback: 'unconfirmed' | 'simulationFailed', hash?: string) {
+  const diagnostic = diagnosticCode(events, reason);
+  return diagnostic ? new TxError(fallback, diagnostic, hash)
+    : new TxError(classify(events, reason, fallback), fallback === 'simulationFailed' ? simulationCode(reason) : reason, hash);
+}
+
 function resultCode(result?: xdr.TransactionResult): string {
   const body = result?.result;
   if (!body) return 'NO_RESULT';
@@ -68,6 +99,10 @@ function simulationCode(reason: string): string {
   return 'SIMULATION_REJECTED';
 }
 
+export function confirmationFailure(result: rpc.Api.GetFailedTransactionResponse, hash: string) {
+  return failure(result.diagnosticEventsXdr, resultCode(result.resultXdr), 'unconfirmed', hash);
+}
+
 async function beforeDeadline<T>(task: Promise<T>, remaining: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -79,12 +114,26 @@ async function beforeDeadline<T>(task: Promise<T>, remaining: number) {
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
+export async function resolvePending(getTransaction: rpc.Server['getTransaction'], { hash, expiresAt }: PendingTxError) {
+  let firstLedgerAfterExpiry: number | undefined;
+  for (;;) {
+    const result = await beforeDeadline(getTransaction(hash).catch(() => undefined), 8_000);
+    if (result?.status === rpc.Api.GetTransactionStatus.SUCCESS || result?.status === rpc.Api.GetTransactionStatus.FAILED) return result;
+    // Require a subsequent closed ledger, not just another poll of the same ledger.
+    if (result?.status === rpc.Api.GetTransactionStatus.NOT_FOUND && result.latestLedgerCloseTime > expiresAt) {
+      firstLedgerAfterExpiry ??= result.latestLedger;
+      if (result.latestLedger > firstLedgerAfterExpiry) return { status: 'EXPIRED' as const };
+    }
+    await sleep(5_000);
+  }
+}
+
 export async function submitAction<A extends TxAction>(action: A, { server, client, sign, onStep }: SubmitOptions):
   Promise<{ value: ActionResult<A>; hash: string }> {
   let hash: string | undefined;
   const { networkPassphrase: passphrase } = client.options;
   function step(next: TxStep) {
-    console.info('[chirripo]', next, hash ?? '');
+    console.info('[chirripo]', next, hash?.slice(0, 8) ?? '');
     onStep?.(next);
   }
   // Signs with the wallet, submits and waits (bounded) for a final status.
@@ -96,37 +145,44 @@ export async function submitAction<A extends TxAction>(action: A, { server, clie
     if (!(signed instanceof Transaction) || !expectedHash.every((byte, i) => byte === signedHash[i])) {
       throw new TxError('unconfirmed', 'SIGNED_TRANSACTION_CHANGED');
     }
-    hash = Array.from(expectedHash, byte => byte.toString(16).padStart(2, '0')).join('');
+    if (signed.signatures.length !== 1 || !Keypair.fromPublicKey(action.player).verify(expectedHash, signed.signatures[0].signature)) {
+      throw new TxError('unconfirmed', 'BAD_SIGNATURE');
+    }
+    const expiresAt = Number(tx.timeBounds?.maxTime);
+    const txHash = Array.from(expectedHash, byte => byte.toString(16).padStart(2, '0')).join('');
+    hash = txHash;
+    const restoring = tx.operations[0].type === 'restoreFootprint';
     step('sending');
     const sent = await server.sendTransaction(signed).catch(() => {
-      throw new TxError('pending', 'SUBMISSION_UNKNOWN', hash);
+      throw new PendingTxError('SUBMISSION_UNKNOWN', txHash, expiresAt, restoring);
     });
     if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') {
       const code = sent.errorResult ? resultCode(sent.errorResult) : sent.status;
-      throw new TxError(classify(sent.diagnosticEvents, code, 'unconfirmed'), code, hash);
+      throw failure(sent.diagnosticEvents, code, 'unconfirmed', hash);
     }
     step('confirming');
     const deadline = Date.now() + 60_000;
     while (Date.now() < deadline) {
       const result = await beforeDeadline(server.getTransaction(hash).catch(() => undefined), deadline - Date.now());
       if (result?.status === rpc.Api.GetTransactionStatus.FAILED) {
-        const code = resultCode(result.resultXdr);
-        throw new TxError(classify(result.diagnosticEventsXdr, code, 'unconfirmed'), code, hash);
+        throw confirmationFailure(result, txHash);
       }
       if (result?.status === rpc.Api.GetTransactionStatus.SUCCESS) return result;
       await sleep(Math.min(5_000, Math.max(0, deadline - Date.now())));
     }
-    throw new TxError('pending', 'CONFIRMATION_TIMEOUT', hash);
+    throw new PendingTxError('CONFIRMATION_TIMEOUT', txHash, expiresAt, restoring);
   }
   try {
     step('preparing');
     const { method, ...args } = action;
     const { contractId, networkPassphrase } = client.options;
-    const loadAccount = () => server.getAccount(action.player).catch((error: unknown) => {
-      if (error instanceof Error && error.message === `Account not found: ${action.player}`) {
-        throw new TxError('unfunded', 'ACCOUNT_NOT_FOUND');
-      }
-      throw new TxError('unconfirmed', 'ACCOUNT_LOOKUP_FAILED');
+    const loadAccount = () => server.getAccount(action.player).catch(async () => {
+      const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(action.player).xdrPublicKey() }));
+      const ledger = await server.getLedgerEntries(key).catch(() => {
+        throw new TxError('simulationFailed', 'RPC_UNAVAILABLE');
+      });
+      if (ledger.entries.length === 0) throw new TxError('unfunded', 'ACCOUNT_NOT_FOUND');
+      throw new TxError('simulationFailed', 'RPC_UNAVAILABLE');
     });
     const simulate = async () => {
       const account = await loadAccount();
@@ -144,6 +200,7 @@ export async function submitAction<A extends TxAction>(action: A, { server, clie
       // wallet-signed RestoreFootprint transaction, then simulate the turn again.
       console.info('[chirripo]', 'restore');
       const restoreData = simulation.restorePreamble.transactionData.build();
+      checkFee(restoreData.resourceFee);
       // build() adds the preamble's resource fee to this inclusion fee.
       const restore = new TransactionBuilder(await loadAccount(), { fee: BASE_FEE, networkPassphrase })
         .setSorobanData(restoreData).addOperation(Operation.restoreFootprint({})).setTimeout(120).build();
@@ -153,24 +210,24 @@ export async function submitAction<A extends TxAction>(action: A, { server, clie
       if (rpc.Api.isSimulationRestore(simulation)) throw new TxError('restoreRequired', 'RESTORE_REQUIRED');
     }
     if (rpc.Api.isSimulationError(simulation)) {
-      const issue = classify(simulation.events, simulation.error, 'simulationFailed');
-      throw new TxError(issue, simulationCode(simulation.error));
+      throw failure(simulation.events, simulation.error, 'simulationFailed');
     }
     const data = simulation.transactionData.build();
     const margin = resourceMargin({ ...data.resources, fee: BigInt(simulation.minResourceFee) });
+    checkFee(margin.fee);
     const adjusted = new SorobanDataBuilder(data)
       .setResources(margin.instructions, margin.diskReadBytes, margin.writeBytes)
       .setResourceFee(margin.fee.toString()).build();
     const assembled = rpc.assembleTransaction(raw, simulation).build();
-    const tx = TransactionBuilder.cloneFrom(assembled).setSorobanData(adjusted).build();
+    const tx = TransactionBuilder.cloneFrom(assembled, { fee: BASE_FEE }).setSorobanData(adjusted).build();
     const result = await signSendConfirm(tx);
     const returned = result.returnValue;
     if (!returned) throw new TxError('unconfirmed', 'MISSING_RETURN_VALUE', hash);
     const value = client.spec.funcResToNative(method, returned).unwrap() as ActionResult<A>;
-    console.info('[chirripo]', 'SUCCESS', hash);
+    console.info('[chirripo]', 'SUCCESS', hash?.slice(0, 8));
     return { value, hash: hash as string };
   } catch (error) {
-    console.warn('[chirripo]', error instanceof TxError ? error.code : 'ACTION_FAILED', hash ?? '');
+    console.warn('[chirripo]', error instanceof TxError ? error.code : 'ACTION_FAILED', hash?.slice(0, 8) ?? '');
     throw error;
   }
 }

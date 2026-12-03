@@ -1,9 +1,9 @@
 import './style.css';
 import type { Turn } from './bindings/src/index.js';
 import { contractId } from './config.ts';
-import { act, getStats, getBoard } from './game.ts';
+import { act, getStats, getBoard, recoverAction } from './game.ts';
 import { flagIcon, flagNames } from './flags.ts';
-import { TxError, type TxAction, type TxStep } from './tx.ts';
+import { confirmationFailure, PendingTxError, TxError, type TxAction, type TxStep } from './tx.ts';
 import { camps, locale, preference, remember, t, toggleLocale, trails } from './i18n.ts';
 import type { Message } from './i18n.ts';
 import { renderMountain } from './mountain.ts';
@@ -28,7 +28,6 @@ let revision = 0;
 let lastStats: Awaited<ReturnType<typeof getStats>> | undefined;
 let board: Awaited<ReturnType<typeof getBoard>> | undefined;
 let boardFailed = false;
-let needsRefresh = false;
 let flagDraft: number | undefined;
 const picker = el<HTMLFieldSetElement>('picker');
 const saveFlag = el<HTMLButtonElement>('save-flag');
@@ -104,7 +103,8 @@ function renderBanner() {
   const icon = { info: 'info', danger: 'alert', safe: 'check', signing: 'clock', summit: 'flag' }[tone];
   el('banner').dataset.tone = tone;
   document.getElementById('banner-icon')!.setAttribute('href', '#i-' + icon);
-  el('banner-title').textContent = outcome ? describeTurn(outcome) : t(message, issueCode ?? '');
+  const diagnostic = message === 'unconfirmed' && (issueCode === 'FOOTPRINT' || issueCode === 'RESOURCES');
+  el('banner-title').textContent = outcome ? describeTurn(outcome) : t(message, issueCode ?? '') + (diagnostic ? ` (${issueCode})` : '');
   el('sighting').hidden = !outcome?.quetzal;
   el('banner-detail').textContent = [
     ...(message === 'disconnected' ? [t('disabled')] : []),
@@ -122,8 +122,8 @@ function syncControls() {
   el('address').hidden = refresh.hidden = !player;
   el('address').classList.toggle('wrong', Boolean(player && !testnet));
   el('address').textContent = player ? shorten(player) : '';
-  for (const button of buttons) button.disabled = pending || needsRefresh || !player || !testnet;
-  picker.disabled = pending || needsRefresh || !player || !testnet;
+  for (const button of buttons) button.disabled = pending || !player || !testnet;
+  picker.disabled = pending || !player || !testnet;
   const selected = flagDraft ?? lastStats?.flag_style ?? 0;
   flagInputs.forEach((radio, style) => { radio.checked = style === selected; });
   saveFlag.disabled = picker.disabled || selected === (lastStats?.flag_style ?? 0);
@@ -192,32 +192,43 @@ function showBoard() {
   }));
 }
 
-async function refreshData(address: string | null, ticket: number) {
-  const [nextBoard, stats] = await Promise.allSettled([getBoard(), address ? getStats(address) : null]);
-  if (ticket !== revision) return false;
-  if (nextBoard.status === 'fulfilled') board = nextBoard.value;
-  boardFailed = nextBoard.status === 'rejected';
-  if (stats.status === 'fulfilled' && stats.value) lastStats = stats.value;
+async function refreshBoard(ticket: number) {
+  try {
+    const next = await getBoard();
+    if (ticket !== revision) return;
+    board = next;
+    boardFailed = false;
+  } catch {
+    if (ticket !== revision) return;
+    boardFailed = true;
+  }
   showStats();
   showBoard();
+}
+
+async function refreshData(address: string | null, ticket: number) {
+  void refreshBoard(ticket);
+  const stats = address ? await getStats(address) : undefined;
+  if (ticket !== revision) return;
+  if (stats) lastStats = stats;
+  showStats();
   syncControls();
-  return !boardFailed && stats.status === 'fulfilled';
 }
 
 async function refreshPlayer(address: string) {
   const [network, updated] = await Promise.allSettled([onTestnet(), refreshData(address, revision)]);
   testnet = network.status === 'fulfilled' && network.value;
   notices = [];
-  if (network.status === 'rejected') notices.push('networkFailed');
+  if (network.status === 'rejected') notices.push(network.reason instanceof WalletError && network.reason.key === 'walletTimeout'
+    ? 'walletTimeout' : 'networkFailed');
   else if (!testnet) notices.push('wrongNetwork');
-  if (!updated || updated.status === 'rejected' || !updated.value) notices.push('statsFailed');
+  if (updated.status === 'rejected') notices.push('statsFailed');
   renderBanner();
-  return testnet && updated.status === 'fulfilled' && updated.value;
 }
 
 async function refreshQuietly(initial = false) {
   if (pending || (!initial && document.hidden)) return;
-  await refreshData(player, ++revision);
+  await refreshData(player, ++revision).catch(() => {});
 }
 
 connect.addEventListener('click', () => void busy(async () => {
@@ -251,16 +262,13 @@ connect.addEventListener('click', () => void busy(async () => {
 refresh.addEventListener('click', () => void busy(async () => {
   if (!player) return;
   friendbot.hidden = true;
-  setMessage(needsRefresh ? 'pending' : 'consulted');
-  if (await refreshPlayer(player)) {
-    needsRefresh = false;
-    setMessage('consulted');
-  }
+  setMessage('consulted');
+  await refreshPlayer(player);
 }));
 
 function runAction(makeAction: (player: string) => TxAction) {
   return busy(async () => {
-    if (!player || !testnet || needsRefresh) return;
+    if (!player || !testnet) return;
     const action = makeAction(player);
     friendbot.hidden = true;
     stopSummitPreview();
@@ -283,8 +291,6 @@ function runAction(makeAction: (player: string) => TxAction) {
       } else {
         await act(action, onStep);
         flagDraft = undefined;
-        if (lastStats) lastStats = { ...lastStats, flag_style: action.style };
-        showStats();
         setMessage('flagSaved');
       }
       await refreshPlayer(action.player);
@@ -293,12 +299,26 @@ function runAction(makeAction: (player: string) => TxAction) {
         console.warn('[chirripo]', error.key);
         if (error instanceof WrongNetworkError) testnet = false;
         setMessage(error.key);
+      } else if (error instanceof PendingTxError) {
+        setMessage('pending', error.code);
+        const result = await recoverAction(error);
+        if (result.status === 'FAILED') {
+          const failure = confirmationFailure(result, error.hash);
+          setMessage(failure.key, failure.code);
+        } else if (result.status === 'EXPIRED') {
+          setMessage('transactionExpired');
+        } else if (action.method === 'set_flag' && !error.restoring) {
+          flagDraft = undefined;
+          setMessage('flagSaved');
+        } else {
+          setMessage(error.restoring ? 'restoreConfirmed' : 'transactionConfirmed');
+        }
+        await refreshPlayer(action.player);
       } else if (error instanceof TxError) {
         if (error.key === 'unfunded') {
           friendbot.href = 'https://friendbot.stellar.org/?addr=' + encodeURIComponent(action.player);
           friendbot.hidden = false;
         }
-        if (error.key === 'pending') needsRefresh = true;
         setMessage(error.key, error.code);
       } else {
         setMessage('unconfirmed');

@@ -1,11 +1,15 @@
 import { rpc } from '@stellar/stellar-sdk';
 import { Client } from './bindings/src/index.js';
 import { contractId, networkPassphrase, rpcUrl } from './config.ts';
-import { submitAction, type TxAction, type TxStep } from './tx.ts';
+import { resolvePending, submitAction, type PendingTxError, type TxAction, type TxStep } from './tx.ts';
 import { signForPlayer, onTestnet, WrongNetworkError } from './wallet.ts';
 
 const reader = new Client({ contractId, networkPassphrase, rpcUrl });
 const server = new rpc.Server(rpcUrl, { timeout: 8_000 });
+
+export function recoverAction(error: PendingTxError) {
+  return resolvePending(hash => server.getTransaction(hash), error);
+}
 
 export async function getBoard() {
   const [totals, leaderboard] = await Promise.all([reader.totals(), reader.leaderboard()]);

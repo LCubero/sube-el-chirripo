@@ -2,7 +2,121 @@ import { Account, Keypair, SorobanDataBuilder, Transaction, TransactionBuilder, 
 import { describe, expect, it, vi } from 'vitest';
 import { Client } from './bindings/src/index.js';
 import { contractId, networkPassphrase, rpcUrl } from './config.ts';
+import * as transactions from './tx.ts';
 import { resourceMargin, submitAction } from './tx.ts';
+import varial from '@stellar/varial-sdk';
+import { onTestnet, signForPlayer, WalletError } from './wallet.ts';
+
+describe('Varial deadlines', () => {
+  it.each([['network', 15_000], ['address', 15_000], ['signature', 180_000]])('times out a stalled %s call', async (kind, ms) => {
+    vi.useFakeTimers();
+    const network = vi.spyOn(varial, 'getNetwork').mockResolvedValue({ networkPassphrase } as Awaited<ReturnType<typeof varial.getNetwork>>);
+    const address = vi.spyOn(varial, 'getAddress').mockResolvedValue({ address: 'test' });
+    const sign = vi.spyOn(varial, 'signTransaction');
+    const stall = () => new Promise<never>(() => {});
+    try {
+      if (kind === 'network') network.mockImplementation(stall);
+      else if (kind === 'address') address.mockImplementation(stall);
+      else sign.mockImplementation(stall);
+      const done = vi.fn();
+      const result = (kind === 'network' ? onTestnet() : signForPlayer('unsigned', 'test')).catch(done);
+      await vi.advanceTimersByTimeAsync(ms - 1);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toHaveBeenCalledWith(expect.objectContaining({ key: 'walletTimeout' }));
+      await result;
+    } finally { vi.restoreAllMocks(); vi.useRealTimers(); }
+  });
+});
+
+describe('write controls', () => {
+  // Only the DOM operations main.ts uses; wallet and RPC are mocked below.
+  class Node {
+    disabled = false;
+    textContent = '';
+    dataset: Record<string, string> = {};
+    classList = { add() {}, toggle() {} };
+    handlers = new Map<string, () => void>();
+    addEventListener(name: string, handler: () => void) { this.handlers.set(name, handler); }
+    fire(name = 'click') { this.handlers.get(name)?.(); }
+    querySelector() { return new Node(); }
+    insertCell() { return new Node(); }
+    append() {}
+    replaceChildren() {}
+    setAttribute() {}
+  }
+
+  it('shows only the flag read back, unlocks after wallet timeout and keeps writes locked during hash recovery', async () => {
+    const nodes = new Map<string, Node>();
+    const node = (id: string) => {
+      if (!nodes.has(id)) nodes.set(id, new Node());
+      return nodes.get(id)!;
+    };
+    const trail = new Node();
+    const radios: Node[] = [];
+    const renderMountain = vi.fn();
+    const stats = { camp: 0, flag_style: 1, turns: 0, best: 0, quetzals: 0, flags: 0, minutes: null };
+    const getStats = vi.fn().mockResolvedValue(stats);
+    const act = vi.fn().mockResolvedValue({ value: null });
+    const getBoard = vi.fn().mockRejectedValue(new Error('leaderboard unavailable'));
+    let settleRecovery!: (result: { status: string }) => void;
+    const recoverAction = vi.fn(() => new Promise<{ status: string }>(resolve => { settleRecovery = resolve; }));
+    vi.useFakeTimers();
+    vi.stubGlobal('document', {
+      documentElement: new Node(), getElementById: node,
+      createElement: (tag: string) => { const element = new Node(); if (tag === 'input') radios.push(element); return element; },
+      querySelectorAll: (selector: string) => selector === '[data-trail]' ? [trail, new Node(), new Node()] : [],
+    });
+    vi.doMock('./game.ts', () => ({ act, getStats, getBoard, recoverAction }));
+    vi.doMock('./wallet.ts', async importOriginal => ({ ...await importOriginal<typeof import('./wallet.ts')>(),
+      connectWallet: async () => 'test', onTestnet: async () => true,
+    }));
+    vi.doMock('./flags.ts', () => ({ flagNames: ['ochre', 'lagoon', 'mist'], flagIcon: () => new Node() }));
+    vi.doMock('./mountain.ts', () => ({ renderMountain }));
+    try {
+      await import('./main.ts');
+      const flush = () => vi.advanceTimersByTimeAsync(0);
+      node('connect').fire();
+      await flush();
+      expect(trail.disabled).toBe(false);
+      radios[2].fire('change');
+      getStats.mockRejectedValueOnce(new Error('player read unavailable'));
+      node('save-flag').fire();
+      await flush();
+      expect(node('banner-title').textContent).toBe('Bandera guardada.');
+      expect(renderMountain.mock.lastCall?.[1]).toBe(1);
+      radios[2].fire('change');
+      act.mockRejectedValueOnce(new WalletError('walletTimeout'));
+      node('save-flag').fire();
+      await flush();
+      expect(node('banner-title').textContent).toContain('Varial no respondió');
+      expect(trail.disabled).toBe(false);
+      const pending = new transactions.PendingTxError('SUBMISSION_UNKNOWN', 'test-hash', 120);
+      act.mockRejectedValueOnce(pending);
+      node('save-flag').fire();
+      await flush();
+      expect(recoverAction).toHaveBeenCalledWith(pending);
+      expect(trail.disabled).toBe(true);
+      trail.fire();
+      expect(act).toHaveBeenCalledTimes(3);
+      getStats.mockResolvedValueOnce({ ...stats, flag_style: 2 });
+      settleRecovery({ status: 'SUCCESS' });
+      await flush();
+      expect(renderMountain.mock.lastCall?.[1]).toBe(2);
+      expect(trail.disabled).toBe(false);
+      expect(node('banner-title').textContent).toBe('Bandera guardada.');
+      expect(node('board-state').textContent).toContain('No pudimos consultar la tabla');
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.doUnmock('./game.ts');
+      vi.doUnmock('./wallet.ts');
+      vi.doUnmock('./flags.ts');
+      vi.doUnmock('./mountain.ts');
+    }
+  });
+});
 
 describe('resourceMargin', () => {
   it('rounds up multipliers and covers a summit write budget', () => {
@@ -18,7 +132,139 @@ describe('resourceMargin', () => {
   });
 });
 
+function fixture(fee = '100', restoreFee?: string) {
+  const keypair = Keypair.random();
+  const player = keypair.publicKey();
+  const server = new rpc.Server(rpcUrl);
+  const account = vi.spyOn(server, 'getAccount').mockImplementation(async () => new Account(player, '9'));
+  const data = () => new SorobanDataBuilder().setResources(100, 100, 100).setResourceFee(fee);
+  const simulation = vi.spyOn(server, 'simulateTransaction').mockResolvedValue({
+    _parsed: true, id: 'test', latestLedger: 1, events: [], minResourceFee: fee,
+    transactionData: data(), result: { auth: [], retval: xdr.ScVal.scvVoid() },
+    ...(restoreFee && { restorePreamble: { minResourceFee: restoreFee, transactionData: data().setResourceFee(restoreFee) } }),
+  } as rpc.Api.SimulateTransactionResponse);
+  const send = vi.spyOn(server, 'sendTransaction').mockResolvedValue({
+    status: 'PENDING', hash: 'unused', latestLedger: 1, latestLedgerCloseTime: 1,
+  });
+  const poll = vi.spyOn(server, 'getTransaction').mockResolvedValue({
+    status: rpc.Api.GetTransactionStatus.SUCCESS, returnValue: xdr.ScVal.scvVoid(),
+  } as rpc.Api.GetTransactionResponse);
+  const sign = vi.fn(async (unsigned: string) => {
+    const tx = TransactionBuilder.fromXDR(unsigned, networkPassphrase) as Transaction;
+    tx.sign(keypair);
+    return tx.toXDR();
+  });
+  const run = () => submitAction({ method: 'set_flag', player, style: 3 }, {
+    server, sign, client: new Client({ contractId, networkPassphrase, rpcUrl }),
+  });
+  return { run, account, simulation, send, poll, sign, server, keypair };
+}
+
 describe('submitAction', () => {
+  it.each([['padded action', '13333267', undefined], ['restore', '100', '19999901']])(
+    'rejects the over-cap %s before requesting a signature', async (_, fee, restoreFee) => {
+      const { run, sign, send } = fixture(fee, restoreFee);
+      await expect(run()).rejects.toMatchObject({ key: 'feeTooHigh', code: 'FEE_CAP' });
+      expect(sign).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['no', 'wrong', 'two'])('rejects an unchanged envelope with %s signatures', async (kind) => {
+    const { run, sign, send, keypair } = fixture();
+    sign.mockImplementation(async unsigned => {
+      const tx = TransactionBuilder.fromXDR(unsigned, networkPassphrase) as Transaction;
+      if (kind === 'wrong') tx.sign(Keypair.random());
+      if (kind === 'two') tx.sign(keypair, Keypair.random());
+      return tx.toXDR();
+    });
+    await expect(run()).rejects.toMatchObject({ key: 'unconfirmed', code: 'BAD_SIGNATURE' });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each(['absent', 'transport', 'present'])('checks ledger entries when getAccount fails (%s)', async kind => {
+    const { account, server, run } = fixture();
+    account.mockRejectedValue(new Error('Could not load account'));
+    const entries = vi.spyOn(server, 'getLedgerEntries');
+    if (kind === 'transport') entries.mockRejectedValue(new Error('RPC offline'));
+    else entries.mockResolvedValue({ latestLedger: 1, entries: kind === 'absent' ? [] : [{}] } as Awaited<ReturnType<typeof server.getLedgerEntries>>);
+    await expect(run()).rejects.toMatchObject(kind === 'absent'
+      ? { key: 'unfunded', code: 'ACCOUNT_NOT_FOUND' }
+      : { key: 'simulationFailed', code: 'RPC_UNAVAILABLE' });
+    expect(entries.mock.calls[0]?.[0].type).toBe('account');
+  });
+
+  it.each([['outside of the footprint', 'FOOTPRINT'], ['byte-write resources exceeds amount', 'RESOURCES'], ['resource_limit_exceeded', 'RESOURCES']])(
+    'shows a safe simulation code for %s', async (error, code) => {
+      const { simulation, run } = fixture();
+      simulation.mockResolvedValue({ _parsed: true, id: 'test', latestLedger: 1, events: [], error });
+      await expect(run()).rejects.toMatchObject({ key: 'simulationFailed', code });
+    },
+  );
+
+  it('shows a short confirmation diagnostic without logging the raw event', async () => {
+    const { poll, run } = fixture();
+    const diagnostic = 'private details: operation byte-write resources exceeds amount';
+    const event = new xdr.DiagnosticEvent({ inSuccessfulContractCall: false, event: new xdr.ContractEvent({
+      ext: xdr.ExtensionPoint.v0(), contractId: null, type: xdr.ContractEventType.diagnostic,
+      body: xdr.ContractEventBody.v0(new xdr.ContractEventV0({ topics: [xdr.ScVal.scvSymbol('log')],
+        data: xdr.ScVal.scvVec([xdr.ScVal.scvString(diagnostic)]),
+      })),
+    }) });
+    poll.mockResolvedValue({ status: rpc.Api.GetTransactionStatus.FAILED, diagnosticEventsXdr: [event] } as rpc.Api.GetTransactionResponse);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await expect(run()).rejects.toMatchObject({ key: 'unconfirmed', code: 'RESOURCES' });
+      expect(warn).toHaveBeenCalledWith('[chirripo]', 'RESOURCES', expect.stringMatching(/^[a-f0-9]{8}$/));
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(diagnostic);
+    } finally { warn.mockRestore(); }
+  });
+
+  it.each(['lost send', 'confirmation timeout'])('recovers %s by polling the original hash until a terminal status', async kind => {
+    vi.useFakeTimers();
+    try {
+      const { run, send, poll } = fixture();
+      const notFound = (latestLedger: number, latestLedgerCloseTime: number) => ({
+        status: rpc.Api.GetTransactionStatus.NOT_FOUND, latestLedger, latestLedgerCloseTime,
+      } as rpc.Api.GetTransactionResponse);
+      poll.mockResolvedValue(notFound(1, 1));
+      if (kind === 'lost send') send.mockRejectedValueOnce(new Error('lost response'));
+      const pending = run().catch(error => error);
+      await vi.advanceTimersByTimeAsync(60_000);
+      const error = await pending;
+      const sentTx = send.mock.calls[0][0] as Transaction;
+      expect(error).toMatchObject({ key: 'pending',
+        code: kind === 'lost send' ? 'SUBMISSION_UNKNOWN' : 'CONFIRMATION_TIMEOUT',
+        hash: Array.from(sentTx.hash(), byte => byte.toString(16).padStart(2, '0')).join(''), expiresAt: Number(sentTx.timeBounds?.maxTime),
+      });
+      const first = error.expiresAt + 1;
+      poll.mockClear().mockResolvedValueOnce(notFound(10, first)).mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce(notFound(10, first))
+        .mockResolvedValue({ status: rpc.Api.GetTransactionStatus.FAILED } as rpc.Api.GetTransactionResponse);
+      expect(transactions).toHaveProperty('resolvePending');
+      const result = transactions.resolvePending(poll, error);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect(result).resolves.toMatchObject({ status: 'FAILED' });
+      expect(poll.mock.calls).toEqual(Array.from({ length: 4 }, () => [error.hash]));
+      expect(send).toHaveBeenCalledTimes(1);
+      poll.mockClear().mockResolvedValueOnce(notFound(20, first - 1))
+        .mockResolvedValueOnce(notFound(21, first)).mockResolvedValueOnce(notFound(21, first))
+        .mockResolvedValueOnce(notFound(22, first + 5));
+      const expiry = transactions.resolvePending(poll, error);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect(expiry).resolves.toEqual({ status: 'EXPIRED' });
+      expect(poll).toHaveBeenCalledTimes(4);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('logs the hash prefix, never the full hash', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const { hash } = await fixture().run();
+      expect(info).toHaveBeenCalledWith('[chirripo]', 'SUCCESS', hash.slice(0, 8));
+      expect(JSON.stringify(info.mock.calls)).not.toContain(hash);
+    } finally { info.mockRestore(); }
+  });
   it('preserves the footprint and signs the padded envelope; ignores the simulation return', async () => {
     const keypair = Keypair.random();
     const player = keypair.publicKey();
