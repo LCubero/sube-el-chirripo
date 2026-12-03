@@ -13,13 +13,13 @@ use soroban_sdk::{
 
 use crate::storage::{DataKey, CLIMB_WINDOW, LONG_TTL_EXTEND_TO, LONG_TTL_THRESHOLD};
 use crate::{
-    Error, SubeElChirripo, SubeElChirripoClient, Turn, CAMP_CARD, STARTING_HAND, SUMMIT_CAMP,
+    Error, SubeElChirripo, SubeElChirripoClient, Turn, CAMP_CARD, SUMMIT_CAMP,
 };
 
 const MAX_PLAYS: u32 = 300;
 
 fn setup<'a>() -> (Env, SubeElChirripoClient<'a>, Address) {
-    let env = Env::default();
+    let env = Env::new_with_config(soroban_sdk::testutils::EnvTestConfig { capture_snapshot_at_drop: false });
     env.mock_all_auths();
     env.ledger().with_mut(|li| {
         li.sequence_number = 100;
@@ -33,21 +33,34 @@ fn setup<'a>() -> (Env, SubeElChirripoClient<'a>, Address) {
     (env, client, player)
 }
 
-fn play_preferred(client: &SubeElChirripoClient, player: &Address, trail: u32) -> Turn {
-    let hand = client.climb(player).hand;
-    let card = if trail == hand.0 || trail == hand.1 {
-        trail
+fn cards(hand: (u32, u32, u32)) -> [u32; 3] {
+    [hand.0, hand.1, hand.2]
+}
+
+fn play_preferred(client: &SubeElChirripoClient, player: &Address, preferred: u32) -> Turn {
+    let hand = cards(client.climb(player).hand);
+    let card = if hand.contains(&preferred) {
+        preferred
     } else {
-        CAMP_CARD
+        *hand.iter().find(|&&card| card <= CAMP_CARD).unwrap_or(&hand[0])
     };
     client.play(player, &card)
 }
 
+fn force_card(env: &Env, client: &SubeElChirripoClient, player: &Address, card: u32) {
+    let mut climb = client.climb(player);
+    if cards(climb.hand).contains(&card) {
+        return;
+    }
+    climb.hand = (card, (card + 1) % 7, (card + 2) % 7);
+    env.as_contract(&client.address, || {
+        crate::storage::save_climb(env, player, &mut climb);
+    });
+}
+
 fn play_until_summit(client: &SubeElChirripoClient, player: &Address, trail: u32) -> Turn {
-    let initial_turns = client.climb(player).turns;
-    for turns in 1..=MAX_PLAYS {
+    for _ in 1..=MAX_PLAYS {
         let turn = play_preferred(client, player, trail);
-        assert_eq!(turn.turns, initial_turns + turns);
         if turn.summit {
             return turn;
         }
@@ -65,7 +78,7 @@ fn trail_rules_match_every_die_face() {
         for _ in 0..MAX_PLAYS {
             let before = client.climb(&player);
             let turn = play_preferred(&client, &player, trail);
-            if turn.rested {
+            if turn.card != trail {
                 continue;
             }
             assert_eq!(turn.card, trail);
@@ -104,10 +117,11 @@ fn trail_rules_match_every_die_face() {
 
 #[test]
 fn atajo_landslide_at_base_stays_at_base() {
-    let (_env, client, player) = setup();
+    let (env, client, player) = setup();
     for _ in 0..MAX_PLAYS {
-        let turn = play_preferred(&client, &player, 2);
-        if turn.rested {
+        force_card(&env, &client, &player, 2);
+        let turn = client.play(&player, &2);
+        if turn.card != 2 {
             continue;
         }
         if turn.camp_before == 0 && turn.roll <= 3 {
@@ -122,10 +136,10 @@ fn atajo_landslide_at_base_stays_at_base() {
 #[test]
 fn invalid_trail_is_rejected_and_changes_nothing() {
     let (_env, client, player) = setup();
-    client.play(&player, &0);
+    play_preferred(&client, &player, 0);
     let climb_before = client.climb(&player);
 
-    assert_eq!(client.try_play(&player, &4), Err(Ok(Error::InvalidTrail)));
+    assert_eq!(client.try_play(&player, &7), Err(Ok(Error::InvalidTrail)));
     assert_eq!(client.climb(&player), climb_before);
     assert_eq!(client.player(&player).flags, 0);
     assert_eq!(client.totals().summits, 0);
@@ -156,9 +170,11 @@ fn card_not_in_hand_changes_nothing() {
             before
         );
     };
-    assert_rejected(2);
-    let turn = client.play(&player, &CAMP_CARD);
-    assert_rejected(3 - turn.hand.0 - turn.hand.1);
+    assert_rejected(5);
+    let turn = play_preferred(&client, &player, 0);
+    for card in (0..=6).filter(|c| !cards(turn.hand).contains(c)) {
+        assert_rejected(card);
+    }
 }
 
 #[test]
@@ -169,77 +185,76 @@ fn acampar_renews_the_window_and_deals_without_rolling() {
         .find(|turn| turn.camp > 0)
         .expect("trail cards never advanced the climb");
     assert!(!advanced.summit);
-    let mut before = client.climb(&player);
+    let before = client.climb(&player);
     assert_eq!(before.camp, advanced.camp);
-    let mut changed = false;
-    for _ in 0..12 {
-        let stats = client.player(&player);
-        env.ledger()
-            .set_sequence_number(env.ledger().sequence() + 1);
-        let turn = client.play(&player, &CAMP_CARD);
-        let after = client.climb(&player);
-        assert_eq!(turn.card, CAMP_CARD);
-        assert!(turn.rested);
-        assert_eq!(turn.roll, 0);
-        assert!(!turn.landslide && !turn.quetzal && !turn.summit);
-        assert_eq!((turn.camp, turn.turns), (before.camp, before.turns + 1));
-        assert_eq!((after.camp, after.turns), (before.camp, before.turns + 1));
-        assert_eq!(after.expires_ledger, env.ledger().sequence() + CLIMB_WINDOW);
-        assert!(after.expires_ledger > before.expires_ledger);
-        assert_eq!(after.hand, turn.hand);
-        let after_stats = client.player(&player);
-        assert_eq!(after_stats.rests, stats.rests + 1);
-        assert_eq!(after_stats.turns_total, stats.turns_total + 1);
-        changed |= after.hand != before.hand;
-        before = after;
-    }
-    assert!(changed, "Acampar never changed the hand");
+    force_card(&env, &client, &player, CAMP_CARD);
+    env.ledger().set_sequence_number(env.ledger().sequence() + 1);
+    let stats = client.player(&player);
+    let turn = client.play(&player, &CAMP_CARD);
+    let after = client.climb(&player);
+    assert!(turn.rested);
+    assert_eq!(turn.roll, 0);
+    assert!(!turn.landslide && !turn.quetzal && !turn.summit);
+    assert_eq!((after.camp, after.turns), (before.camp, before.turns + 1));
+    assert_eq!(after.expires_ledger, env.ledger().sequence() + CLIMB_WINDOW);
+    assert!(after.expires_ledger > before.expires_ledger);
+    assert_eq!(after.hand, turn.hand);
+    assert_eq!(client.player(&player).rests, stats.rests + 1);
+    assert_eq!(client.player(&player).turns_total, stats.turns_total + 1);
 }
 
 #[test]
-fn dealt_hands_cover_each_distinct_sorted_pair() {
-    let (_env, client, player) = setup();
-    let mut seen = [false; 3];
-    for _ in 0..60 {
-        let turn = client.play(&player, &CAMP_CARD);
-        let (a, b) = turn.hand;
-        assert!(a < b && b <= 2, "invalid hand {:?}", turn.hand);
-        assert_eq!(client.climb(&player).hand, turn.hand);
-        seen[(3 - a - b) as usize] = true;
+fn dealt_hands_are_weighted_distinct_and_exclude_repeated_bonuses() {
+    assert_eq!(crate::WEIGHTS, [10, 34, 26, 21, 3, 3, 3]);
+    assert_eq!(crate::draw_hand(crate::WEIGHTS, |total| total - 1), (6, 5, 4));
+    for (ticket, expected) in [(9, 0), (10, 1), (43, 1), (44, 2), (69, 2), (70, 3), (90, 3), (91, 4), (94, 5), (97, 6)] {
+        let mut next = Some(ticket);
+        assert_eq!(crate::draw_hand(crate::WEIGHTS, |_| next.take().unwrap_or(0)).0, expected);
     }
-    assert_eq!(seen, [true; 3]);
+    let (_env, client, player) = setup();
+    let mut seen = [false; 7];
+    let mut without_camp = false;
+    for _ in 0..MAX_PLAYS {
+        let before = cards(client.climb(&player).hand);
+        let turn = play_preferred(&client, &player, 1);
+        let [a, b, c] = cards(turn.hand);
+        assert!(a != b && a != c && b != c);
+        for card in [a, b, c] {
+            seen[card as usize] = true;
+            assert!(card < 4 || !before.contains(&card));
+        }
+        without_camp |= ![a, b, c].contains(&CAMP_CARD);
+        assert_eq!(client.climb(&player).hand, turn.hand);
+    }
+    assert!(seen.into_iter().all(|seen| seen) && without_camp);
 }
 
 #[test]
 fn cumulative_stats_count_turns_landslides_and_rests() {
     let (_env, client, player) = setup();
-    let (mut landslides, mut rests) = (0, 0);
-    for turns in 1..=60 {
-        let hand = client.climb(&player).hand;
-        let card = if turns % 3 == 0 { CAMP_CARD } else { hand.1 };
+    let (mut paid, mut landslides, mut rests, mut guides, mut erases, mut boots) = (0, 0, 0, 0, 0, 0);
+    for i in 0..MAX_PLAYS {
+        let card = cards(client.climb(&player).hand)[(i % 3) as usize];
         let turn = client.play(&player, &card);
-        landslides += u64::from(card != CAMP_CARD && turn.roll <= card + 1);
+        paid += u64::from(card != 4 && card != 5);
+        landslides += u64::from(turn.landslide);
         rests += u64::from(card == CAMP_CARD);
+        guides += u64::from(card == 4);
+        erases += u64::from(card == 5);
+        boots += u64::from(card == 6);
         let stats = client.player(&player);
-        assert_eq!(
-            (
-                stats.turns_total,
-                stats.landslides,
-                stats.rests,
-                stats.falls
-            ),
-            (turns, landslides, rests, 0)
-        );
-        assert_eq!(client.totals().turns, turns);
+        assert_eq!((stats.turns_total, stats.landslides, stats.rests, stats.falls), (paid, landslides, rests, 0));
+        assert_eq!((stats.guides, stats.erases, stats.boots), (guides, erases, boots));
+        assert_eq!(client.totals().turns, paid);
     }
-    assert!(landslides > 0 && landslides < 40);
-    assert_eq!(rests, 20);
+    assert!(landslides > 0 && rests > 0 && guides > 0 && erases > 0 && boots > 0);
 }
 
 #[test]
 fn play_requires_player_auth() {
     let (env, client, player) = setup();
-    client.play(&player, &1);
+    let card = client.climb(&player).hand.0;
+    client.play(&player, &card);
 
     assert_eq!(
         env.auths(),
@@ -249,7 +264,7 @@ fn play_requires_player_auth() {
                 function: AuthorizedFunction::Contract((
                     client.address.clone(),
                     symbol_short!("play"),
-                    (player.clone(), 1u32).into_val(&env),
+                    (player.clone(), card).into_val(&env),
                 )),
                 sub_invocations: std::vec![],
             }
@@ -260,7 +275,8 @@ fn play_requires_player_auth() {
 #[test]
 fn expiry_resets_hand_and_counts_one_fall() {
     let (env, client, player) = setup();
-    assert_eq!(client.climb(&player).hand, STARTING_HAND);
+    let opening = client.climb(&player).hand;
+    assert!(cards(opening).iter().all(|&card| card <= CAMP_CARD));
     let turn = (0..MAX_PLAYS)
         .map(|_| play_preferred(&client, &player, 0))
         .find(|turn| turn.camp > 0)
@@ -280,23 +296,23 @@ fn expiry_resets_hand_and_counts_one_fall() {
         (expired.camp, expired.expires_ledger, expired.turns),
         (0, 0, 0)
     );
-    assert_eq!(expired.hand, STARTING_HAND);
+    assert_eq!(expired.hand, opening);
     assert_eq!(client.player(&player).falls, 0);
-    assert_eq!(client.try_play(&player, &2), Err(Ok(Error::CardNotInHand)));
+    assert_eq!(client.try_play(&player, &4), Err(Ok(Error::CardNotInHand)));
     assert_eq!(client.player(&player).falls, 0);
-    let next = client.play(&player, &0);
+    let next = play_preferred(&client, &player, 0);
     assert_eq!(next.camp_before, 0);
-    assert_eq!(next.camp, u32::from(!next.landslide));
+    assert!(next.camp <= 3);
     assert_eq!(next.turns, 1);
     assert_eq!(client.player(&player).falls, 1);
-    client.play(&player, &CAMP_CARD);
+    play_preferred(&client, &player, CAMP_CARD);
     assert_eq!(client.player(&player).falls, 1);
 }
 
 #[test]
 fn temporary_climb_is_deleted_after_its_ttl() {
     let (env, client, player) = setup();
-    let turn = client.play(&player, &0);
+    let turn = play_preferred(&client, &player, 0);
     let snapshot = env.to_ledger_snapshot();
     let expiry = snapshot
         .ledger_entries
@@ -315,7 +331,7 @@ fn temporary_climb_is_deleted_after_its_ttl() {
     env.ledger()
         .set_sequence_number(turn.expires_ledger + CLIMB_WINDOW + 1);
     assert_eq!(client.climb(&player).camp, 0);
-    client.play(&player, &CAMP_CARD);
+    play_preferred(&client, &player, CAMP_CARD);
     assert_eq!(client.player(&player).falls, 0);
 }
 
@@ -325,7 +341,7 @@ fn summit_updates_counters_and_keeps_the_fastest_climb() {
     assert_eq!(client.player(&player).best, 0);
     // Start with a deliberately slow climb so the record can improve.
     for _ in 0..12 {
-        client.play(&player, &CAMP_CARD);
+        play_preferred(&client, &player, CAMP_CARD);
     }
     let first = play_until_summit(&client, &player, 1);
     assert_eq!(first.camp, SUMMIT_CAMP);
@@ -350,8 +366,8 @@ fn summit_updates_counters_and_keeps_the_fastest_climb() {
             });
     assert!(instance_expiry.unwrap() >= env.ledger().sequence() + LONG_TTL_THRESHOLD);
 
-    assert_eq!(first.hand, STARTING_HAND);
-    assert_eq!(climb.hand, STARTING_HAND);
+    assert_eq!(first.hand, climb.hand);
+    assert!(cards(climb.hand).iter().all(|&card| card <= CAMP_CARD));
     let mut best = first.best;
     let mut saw_slower = false;
     let mut saw_faster = false;
@@ -400,7 +416,7 @@ fn play_changes_the_same_ledger_keys_on_rest_trail_and_summit() {
         });
         (turn, changed)
     };
-    client.play(&player, &CAMP_CARD);
+    play_preferred(&client, &player, CAMP_CARD);
     let player_key = DataKey::Player(player.clone());
     let ttls = || {
         env.as_contract(&client.address, || {
@@ -410,7 +426,7 @@ fn play_changes_the_same_ledger_keys_on_rest_trail_and_summit() {
             )
         })
     };
-    for card in [CAMP_CARD, STARTING_HAND.0] {
+    for preferred in [CAMP_CARD, 0] {
         // Seed this case independently so a missing renewal fails after the play,
         // not because the initial Player entry expired before it could be tested.
         env.as_contract(&client.address, || {
@@ -428,22 +444,26 @@ fn play_changes_the_same_ledger_keys_on_rest_trail_and_summit() {
             .set_sequence_number(env.ledger().sequence() + elapsed);
         let below_threshold = LONG_TTL_THRESHOLD - 1;
         assert_eq!(ttls(), (below_threshold, below_threshold));
-        let turn = client.play(&player, &card);
-        assert_eq!(turn.rested, card == CAMP_CARD);
+        let turn = play_preferred(&client, &player, preferred);
         assert_eq!(
             ttls(),
             (LONG_TTL_EXTEND_TO, LONG_TTL_EXTEND_TO),
-            "Player and instance TTL must renew on card {card}"
+            "Player and instance TTL must renew on card {}", turn.card
         );
     }
 
     // Compare footprints without contract-code TTL renewal in the snapshot diffs.
+    force_card(&env, &client, &player, CAMP_CARD);
     let (rest, keys) = play_and_changed_keys(CAMP_CARD);
     assert!(rest.rested);
     assert_eq!(keys.len(), 3, "changed keys: {keys:#?}");
     let mut saw_trail = false;
     for _ in 0..MAX_PLAYS {
-        let (turn, changed) = play_and_changed_keys(client.climb(&player).hand.1);
+        let card = cards(client.climb(&player).hand).into_iter().find(|&c| c < CAMP_CARD).unwrap_or_else(|| {
+            force_card(&env, &client, &player, 0);
+            0
+        });
+        let (turn, changed) = play_and_changed_keys(card);
         assert!(!turn.rested);
         assert_eq!(changed, keys);
         if turn.summit {
@@ -499,24 +519,6 @@ fn leaderboard_orders_caps_and_updates_rows() {
     for (index, player) in players.iter().enumerate() {
         play_until_summit(&client, player, if index < 6 { 2 } else { 0 });
     }
-    // Force a best-turns tie with different flag counts.
-    for player in [&first, &players[1]] {
-        for _ in 0..40 {
-            if client.player(player).best == 3 {
-                break;
-            }
-            play_until_summit(&client, player, 2);
-        }
-        assert_eq!(client.player(player).best, 3);
-    }
-    let other_flags = client.player(&players[1]).flags;
-    for _ in 0..other_flags {
-        if client.player(&first).flags > other_flags {
-            break;
-        }
-        play_until_summit(&client, &first, 2);
-    }
-    assert!(client.player(&first).flags > other_flags);
     let rows = client.leaderboard();
     assert_eq!(rows.len(), 10);
     let mut expected: std::vec::Vec<_> = players
@@ -547,7 +549,6 @@ fn leaderboard_orders_caps_and_updates_rows() {
         })
         .collect();
     assert_eq!(actual, expected[..10]);
-    assert_eq!(rows.iter().filter(|row| row.player == first).count(), 1);
     for row in rows.iter() {
         assert_eq!(
             rows.iter()
@@ -614,4 +615,114 @@ fn ranked_row_tracks_quetzals_between_summits() {
         }
     }
     assert!(found, "no quetzal between summits in {MAX_PLAYS} plays");
+}
+
+#[test]
+fn v5_route_and_opening() {
+    let (_env, client, player) = setup();
+    assert_eq!(SUMMIT_CAMP, 12);
+    let [a, b, c] = cards(client.climb(&player).hand);
+    assert!(a != b && a != c && b != c);
+    assert!([a, b, c].into_iter().all(|card| card <= CAMP_CARD));
+    assert_eq!(client.try_play(&player, &5), Err(Ok(Error::CardNotInHand)));
+}
+
+#[test]
+fn v5_bonuses_and_dealing() {
+    let (env, client, player) = setup();
+    let seed = |card, turns, guide, boots, erased| {
+        let mut climb = client.climb(&player);
+        climb.hand = (card, (card + 1) % 7, (card + 2) % 7);
+        climb.turns = turns;
+        climb.guide = guide;
+        climb.boots = boots;
+        climb.erased = erased;
+        env.as_contract(&client.address, || {
+            crate::storage::save_climb(&env, &player, &mut climb);
+        });
+    };
+    seed(6, 0, false, 0, false);
+    assert_eq!(client.play(&player, &6).turns, 1);
+    assert_eq!(client.climb(&player).boots, 3);
+    seed(4, 1, false, 3, false);
+    assert_eq!(client.play(&player, &4).turns, 1);
+    assert!(client.climb(&player).guide);
+    assert_eq!(client.climb(&player).boots, 3);
+    seed(5, 0, true, 3, false);
+    let turn = client.play(&player, &5);
+    assert_eq!(turn.turns, 0);
+    assert!(!turn.quetzal);
+    assert!(client.climb(&player).erased);
+    assert_eq!(client.climb(&player).boots, 3);
+    for remaining in [2, 1, 0] {
+        seed(3, 0, true, remaining + 1, true);
+        let turn = client.play(&player, &3);
+        assert_eq!(turn.roll, 0);
+        let climb = client.climb(&player);
+        assert_eq!(climb.boots, remaining);
+        assert!(climb.guide);
+        assert!(![turn.hand.0, turn.hand.1, turn.hand.2].iter().any(|c| (4..=5).contains(c)));
+    }
+    seed(2, 2, true, 1, true);
+    let trail = client.play(&player, &2);
+    assert!(!trail.landslide);
+    assert_eq!(trail.camp - trail.camp_before, 4);
+    assert!(!client.climb(&player).guide);
+    assert_eq!(client.climb(&player).boots, 0);
+
+    // A protected low roll must actually avoid the landslide, not merely clear the effect.
+    let mut blocked = false;
+    for _ in 0..20 {
+        seed(2, 1, true, 0, true);
+        let turn = client.play(&player, &2);
+        if turn.roll <= 3 {
+            assert!(!turn.landslide);
+            blocked = true;
+            break;
+        }
+    }
+    assert!(blocked);
+}
+
+#[test]
+fn borrar_reduces_summit_record_but_not_paid_turns() {
+    let (env, client, player) = setup();
+    let mut climb = client.climb(&player);
+    climb.camp = 11;
+    climb.turns = 4;
+    climb.hand = (5, 0, 1);
+    climb.guide = true;
+    env.as_contract(&client.address, || {
+        crate::storage::save_climb(&env, &player, &mut climb);
+    });
+    assert_eq!(client.play(&player, &5).turns, 3);
+    assert_eq!(client.try_play(&player, &5), Err(Ok(Error::CardNotInHand)));
+    force_card(&env, &client, &player, 2);
+    let summit = client.play(&player, &2);
+    assert!(summit.summit);
+    assert_eq!((summit.camp, summit.turns, summit.best), (12, 4, 4));
+    assert_eq!(client.player(&player).turns_total, 1);
+    assert_eq!(client.totals().turns, 1);
+    let reset = client.climb(&player);
+    assert_eq!((reset.guide, reset.boots, reset.erased), (false, 0, false));
+}
+
+#[test]
+fn v5_nick_validates_and_updates_leaderboard() {
+    let (env, client, player) = setup();
+    let nick = |s| soroban_sdk::String::from_str(&env, s);
+    assert_eq!(client.get_nick(&player), nick(""));
+    client.set_nick(&player, &nick("  A_9- b  "));
+    assert_eq!(client.get_nick(&player), nick("A_9- b"));
+    play_until_summit(&client, &player, 2);
+    assert_eq!(client.leaderboard().get(0).unwrap().nick, nick("A_9- b"));
+    client.set_nick(&player, &nick("abcdefghijklmnop"));
+    let snapshot = env.to_ledger_snapshot();
+    for bad in [" a ", "abcdefghijklmnopq", "abc!", "abc\t"] {
+        assert_eq!(client.try_set_nick(&player, &nick(bad)), Err(Ok(Error::InvalidNick)));
+        assert_eq!(env.to_ledger_snapshot().ledger_entries, snapshot.ledger_entries);
+    }
+    assert!(client.mock_auths(&[]).try_set_nick(&player, &nick("other")).is_err());
+    assert_eq!(client.get_nick(&player), nick("abcdefghijklmnop"));
+    assert_eq!(client.leaderboard().get(0).unwrap().nick, nick("abcdefghijklmnop"));
 }

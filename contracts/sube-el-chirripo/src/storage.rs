@@ -22,7 +22,7 @@ use soroban_sdk::{contracttype, Address, Env, Vec};
 
 use crate::{
     types::{Climb, LeaderRow, PlayerStats, Totals},
-    STARTING_HAND,
+    opening_hand,
 };
 
 /// About one day of ledgers (~5 s per ledger).
@@ -57,7 +57,10 @@ pub fn live_climb(env: &Env, player: &Address) -> (Climb, bool) {
                 camp: 0,
                 expires_ledger: 0,
                 turns: 0,
-                hand: STARTING_HAND,
+                hand: opening_hand(env, player),
+                guide: false,
+                boots: 0,
+                erased: false,
             },
             stored.is_some(),
         ),
@@ -65,22 +68,11 @@ pub fn live_climb(env: &Env, player: &Address) -> (Climb, bool) {
 }
 
 /// Saves the climb with a new window and makes its TTL cover that window.
-pub fn save_climb(env: &Env, player: &Address, camp: u32, turns: u32, hand: (u32, u32)) -> u32 {
+pub fn save_climb(env: &Env, player: &Address, climb: &mut Climb) {
     let key = DataKey::Climb(player.clone());
-    let expires_ledger = env.ledger().sequence() + CLIMB_WINDOW;
-    env.storage().temporary().set(
-        &key,
-        &Climb {
-            camp,
-            expires_ledger,
-            turns,
-            hand,
-        },
-    );
-    env.storage()
-        .temporary()
-        .extend_ttl(&key, CLIMB_TTL, CLIMB_TTL);
-    expires_ledger
+    climb.expires_ledger = env.ledger().sequence() + CLIMB_WINDOW;
+    env.storage().temporary().set(&key, climb);
+    env.storage().temporary().extend_ttl(&key, CLIMB_TTL, CLIMB_TTL);
 }
 
 pub fn clear_climb(env: &Env, player: &Address) {

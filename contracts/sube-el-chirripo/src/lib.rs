@@ -1,6 +1,5 @@
 #![no_std]
-//! Sube el Chirripó: climb from San Gerardo (camp 0) to the summit (camp 6).
-//! Each turn the player plays one of two dealt trail cards or camps.
+//! Sube el Chirripó: climb from San Gerardo (step 0) to the summit (step 12).
 
 mod errors;
 mod events;
@@ -10,7 +9,7 @@ mod types;
 #[cfg(test)]
 mod test;
 
-use soroban_sdk::{contract, contractimpl, Address, Env, Vec};
+use soroban_sdk::{contract, contractimpl, Address, Env, String, Vec};
 
 pub use errors::Error;
 use events::{FlagSet, Summit, TurnPlayed};
@@ -22,9 +21,12 @@ const FLAG_STYLES: u32 = 6;
 /// Number of trails to pick from (0, 1, 2).
 pub const TRAILS: u32 = 3;
 pub const CAMP_CARD: u32 = TRAILS;
-pub const STARTING_HAND: (u32, u32) = (0, 1);
-/// Camp 6 is the summit (3821 m).
-pub const SUMMIT_CAMP: u32 = 6;
+const GUIDE: u32 = 4;
+const ERASE: u32 = 5;
+const BOOTS: u32 = 6;
+pub const SUMMIT_CAMP: u32 = 12;
+const WEIGHTS: [u64; 7] = [10, 34, 26, 21, 3, 3, 3];
+type Hand = (u32, u32, u32);
 
 // Indexed by trail: (camp gain, landslide threshold, camp loss on landslide).
 const TRAIL_RULES: [(u32, u32, u32); TRAILS as usize] = [(1, 1, 0), (2, 2, 0), (3, 3, 1)];
@@ -34,36 +36,53 @@ pub struct SubeElChirripo;
 
 #[contractimpl]
 impl SubeElChirripo {
-    /// Plays a card from the current hand, or Acampar.
+    /// Plays one card from the current hand.
     pub fn play(env: Env, player: Address, card: u32) -> Result<Turn, Error> {
         player.require_auth();
-        if card > CAMP_CARD {
+        if card > BOOTS {
             return Err(Error::InvalidTrail);
         }
 
-        let (climb, fell) = storage::live_climb(&env, &player);
-        let rested = card == CAMP_CARD;
-        if !rested && card != climb.hand.0 && card != climb.hand.1 {
+        let (mut climb, fell) = storage::live_climb(&env, &player);
+        if !contains(climb.hand, card) {
             return Err(Error::CardNotInHand);
         }
         let camp_before = climb.camp;
-        let turns = climb.turns + 1;
+        let rested = card == CAMP_CARD;
+        let costs_turn = card != GUIDE && card != ERASE;
+        let boot_gain = u32::from(climb.boots > 0);
+        if costs_turn {
+            climb.turns += 1;
+            climb.boots = climb.boots.saturating_sub(1);
+        }
 
-        let (roll, landslide, quetzal, camp) = if rested {
-            (0, false, false, camp_before)
-        } else {
-            let (gain, threshold, penalty) = TRAIL_RULES[card as usize];
-            // Fine for a game with no stakes; never for secrets or money.
-            let roll = env.prng().gen_range::<u64>(1..=6) as u32;
-            let landslide = roll <= threshold;
-            let quetzal = !landslide && env.prng().gen_range::<u64>(1..=20) == 1;
-            let camp = if landslide {
-                camp_before.saturating_sub(penalty)
-            } else {
-                (camp_before + gain).min(SUMMIT_CAMP)
-            };
-            (roll, landslide, quetzal, camp)
-        };
+        let mut roll = 0;
+        let mut landslide = false;
+        let mut quetzal = false;
+        match card {
+            GUIDE => climb.guide = true,
+            ERASE => {
+                climb.erased = true;
+                climb.turns = climb.turns.saturating_sub(1);
+            }
+            BOOTS => climb.boots = 3,
+            CAMP_CARD => (),
+            _ => {
+                let (gain, threshold, penalty) = TRAIL_RULES[card as usize];
+                // Game randomness only; never for secrets or money.
+                roll = env.prng().gen_range::<u64>(1..=6) as u32;
+                landslide = !climb.guide && roll <= threshold;
+                climb.guide = false;
+                if landslide {
+                    climb.camp = camp_before.saturating_sub(penalty);
+                } else {
+                    climb.camp = (camp_before + gain + boot_gain).min(SUMMIT_CAMP);
+                    quetzal = env.prng().gen_range::<u64>(1..=20) == 1;
+                }
+            }
+        }
+        let camp = climb.camp;
+        let turns = climb.turns;
 
         TurnPlayed {
             player: player.clone(),
@@ -80,11 +99,14 @@ impl SubeElChirripo {
         let mut totals = storage::totals(&env);
         let mut rows = storage::leaderboard(&env);
         stats.quetzals += u32::from(quetzal);
-        stats.turns_total += 1;
+        stats.turns_total += u64::from(costs_turn);
+        stats.guides += u64::from(card == GUIDE);
+        stats.erases += u64::from(card == ERASE);
+        stats.boots += u64::from(card == BOOTS);
         stats.landslides += u64::from(landslide);
         stats.rests += u64::from(rested);
         stats.falls += u64::from(fell);
-        totals.turns += 1;
+        totals.turns += u64::from(costs_turn);
 
         let summit = camp == SUMMIT_CAMP;
         let (expires_ledger, hand) = if summit {
@@ -104,6 +126,7 @@ impl SubeElChirripo {
                     flags: stats.flags,
                     quetzals: stats.quetzals,
                     flag_style: stats.flag_style,
+                    nick: nick_or_empty(&env, &stats),
                 },
             );
             Summit {
@@ -113,7 +136,7 @@ impl SubeElChirripo {
                 best: stats.best,
             }
             .publish(&env);
-            (0, STARTING_HAND)
+            (0, opening_hand(&env, &player))
         } else {
             // A ranked player's row mirrors their record, so a quetzal found
             // between summits shows up (and breaks ties) right away.
@@ -126,11 +149,13 @@ impl SubeElChirripo {
                         flags: stats.flags,
                         quetzals: stats.quetzals,
                         flag_style: stats.flag_style,
+                        nick: nick_or_empty(&env, &stats),
                     },
                 );
             }
-            let hand = deal_hand(&env);
-            (storage::save_climb(&env, &player, camp, turns, hand), hand)
+            climb.hand = deal_hand(&env, &climb);
+            storage::save_climb(&env, &player, &mut climb);
+            (climb.expires_ledger, climb.hand)
         };
 
         // Keep these writes outside the summit branch for a stable footprint.
@@ -199,15 +224,108 @@ impl SubeElChirripo {
         FlagSet { player, style }.publish(&env);
         Ok(())
     }
+
+    pub fn get_nick(env: Env, player: Address) -> String {
+        nick_or_empty(&env, &storage::player(&env, &player))
+    }
+
+    pub fn set_nick(env: Env, player: Address, nick: String) -> Result<(), Error> {
+        player.require_auth();
+        // Copy one byte at a time through Bytes so padding is not limited by a stack buffer.
+        let bytes = nick.to_bytes();
+        let mut clean = [0; 16];
+        let mut len = 0;
+        let mut spaces = 0;
+        for byte in bytes.iter() {
+            if byte == b' ' {
+                spaces += u32::from(len != 0);
+                continue;
+            }
+            if !(byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+                || len as u32 + spaces >= 16
+            {
+                return Err(Error::InvalidNick);
+            }
+            clean[len..len + spaces as usize].fill(b' ');
+            len += spaces as usize;
+            clean[len] = byte;
+            len += 1;
+            spaces = 0;
+        }
+        if len < 3 {
+            return Err(Error::InvalidNick);
+        }
+        let nick = String::from_bytes(&env, &clean[..len]);
+        let mut stats = storage::player(&env, &player);
+        stats.nick = Some(nick.clone());
+        storage::save_player(&env, &player, &stats);
+
+        let mut rows = storage::leaderboard(&env);
+        if let Some(index) = rows.iter().position(|row| row.player == player) {
+            let mut row = rows.get_unchecked(index as u32);
+            row.nick = nick;
+            rows.set(index as u32, row);
+        }
+        storage::save_leaderboard(&env, &rows);
+        storage::touch_instance(&env);
+        Ok(())
+    }
 }
 
-fn deal_hand(env: &Env) -> (u32, u32) {
-    // Uniformly choose the one trail to leave out; the other two stay sorted.
-    match env.prng().gen_range::<u64>(0..=2) {
-        0 => (1, 2),
-        1 => (0, 2),
-        _ => STARTING_HAND,
+fn nick_or_empty(env: &Env, stats: &PlayerStats) -> String {
+    stats.nick.clone().unwrap_or_else(|| String::from_str(env, ""))
+}
+
+fn contains(hand: Hand, card: u32) -> bool {
+    hand.0 == card || hand.1 == card || hand.2 == card
+}
+
+fn opening_hand(env: &Env, player: &Address) -> Hand {
+    use soroban_sdk::xdr::ToXdr;
+
+    // The getter and play must agree without a write or transaction-local seed.
+    // A stable per-player opening also prevents rerolling by waiting out expiry.
+    let mut seed = env.crypto().sha256(&player.clone().to_xdr(env)).to_array();
+    let mut offset = 0;
+    let mut weights = WEIGHTS;
+    weights[GUIDE as usize..].fill(0);
+    draw_hand(weights, |total| loop {
+        if offset == seed.len() {
+            seed = env.crypto().sha256(&soroban_sdk::Bytes::from_array(env, &seed)).to_array();
+            offset = 0;
+        }
+        let ticket = u64::from(seed[offset]);
+        offset += 1;
+        if ticket < 256 / total * total {
+            return ticket % total;
+        }
+    })
+}
+
+fn deal_hand(env: &Env, climb: &Climb) -> Hand {
+    let mut weights = WEIGHTS;
+    for (card, active) in [(GUIDE, climb.guide), (ERASE, climb.erased), (BOOTS, climb.boots > 0)] {
+        if active || contains(climb.hand, card) {
+            weights[card as usize] = 0;
+        }
     }
+    draw_hand(weights, |total| env.prng().gen_range::<u64>(0..=total - 1))
+}
+
+fn draw_hand(mut weights: [u64; 7], mut ticket: impl FnMut(u64) -> u64) -> Hand {
+    let mut hand = [0; 3];
+    for card in &mut hand {
+        let mut remaining = ticket(weights.iter().sum());
+        for (i, weight) in weights.iter_mut().enumerate() {
+            if remaining < *weight {
+                *card = i as u32;
+                *weight = 0;
+                break;
+            }
+            remaining -= *weight;
+        }
+    }
+    (hand[0], hand[1], hand[2])
 }
 
 fn upsert_leader(rows: &mut Vec<LeaderRow>, candidate: LeaderRow) {
