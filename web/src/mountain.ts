@@ -1,6 +1,6 @@
 import { artUrl } from './assets.ts';
 import { campAtStep, distanceAtStep, setRouteDistances, SUMMIT_STEP } from './route.ts';
-import { flagIcon } from './flags.ts';
+import { flagUrl } from './flags.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
 function add<K extends keyof SVGElementTagNameMap>(parent: Element, tag: K, attrs: Record<string, string | number>, text?: string) {
@@ -75,12 +75,11 @@ function draw() {
   for (let i = 0; i <= SUMMIT_STEP; i++) if (i !== step) stop(i, false);
   stop(step, true);
   const peak = path.getPointAtLength(distanceAtStep(path, SUMMIT_STEP));
-  const flag = flagIcon(flagStyle ?? 0);
-  flag.setAttribute('data-summit-flag', '');
-  for (const [key, value] of Object.entries({ x: peak.x + 11 * unit, y: peak.y - 12 * unit, width: 23 * unit, height: 23 * unit })) {
-    flag.setAttribute(key, String(value));
-  }
-  stops.append(flag);
+  add(stops, 'image', {
+    class: 'flag-icon', 'data-summit-flag': '', 'aria-hidden': 'true',
+    href: flagUrl(flagStyle ?? 0), preserveAspectRatio: 'xMidYMid meet',
+    x: peak.x + 10 * unit, y: peak.y - 28 * unit, width: 24 * unit, height: 34 * unit,
+  });
 }
 
 new ResizeObserver(draw).observe(svg);

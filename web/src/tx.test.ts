@@ -136,7 +136,7 @@ describe('write controls', () => {
     vi.doMock('./wallet.ts', async importOriginal => ({ ...await importOriginal<typeof import('./wallet.ts')>(),
       WalletError, connectWallet: async () => player, onTestnet: async () => true,
     }));
-    vi.doMock('./flags.ts', () => ({ flagNames: ['ochre', 'lagoon', 'mist'], flagIcon: () => new Node() }));
+    vi.doMock('./flags.ts', () => ({ flagNames: ['costaRica', 'flagSummits', 'flagForest'], flagIcon: () => new Node() }));
     vi.doMock('./mountain.ts', () => ({ renderMountain }));
     return { node, trail, cardButtons, radios, player, stats, renderMountain, getStats, act, recoverAction, stalledFetch,
       settleRecovery: (result: Status) => settleRecovery(result),

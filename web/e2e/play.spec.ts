@@ -347,9 +347,9 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const current = Number(await page.locator('input[name="flag-style"]:checked').inputValue());
       const style = (current + 1) % 6;
       const radio = page.locator(`input[name="flag-style"][value="${style}"]`);
-      const fill = await radio.locator('..').locator('svg path').first().getAttribute('fill');
-      expect(fill).not.toBeNull();
-      await expect(mapFlag.locator('path').first()).not.toHaveAttribute('fill', fill!);
+      const bannerHref = new RegExp(`/img/banner-${style}\\.webp$`);
+      await expect(radio.locator('..').locator('img')).toHaveAttribute('src', bannerHref);
+      await expect(mapFlag).not.toHaveAttribute('href', bannerHref);
       const before = submissions.attempted;
       await radio.check();
       await save.click();
@@ -358,7 +358,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       expect(submissions.attempted - before).toBe(1);
       submissions.confirmed++;
       await expect(mapFlag).toBeVisible();
-      await expect(mapFlag.locator('path').first()).toHaveAttribute('fill', fill!);
+      await expect(mapFlag).toHaveAttribute('href', bannerHref);
       await navigate('profile');
       await expect(radio).toBeChecked();
       await expect(save).toBeDisabled();

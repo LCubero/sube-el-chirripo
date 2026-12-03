@@ -194,8 +194,7 @@ button.trail {
 .flag-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px var(--flag-column-gap, 12px); }
 .flag-options label { display: flex; gap: 6px; align-items: center; padding: 4px 8px; }
 .flag-options input { margin: 0; accent-color: var(--accent); }
-.flag-icon { display: inline-block; width: 22px; height: 20px; flex: none; vertical-align: middle; }
-#route .flag-icon { width: 26px; height: 23px; }
+img.flag-icon { display: inline-block; width: 24px; height: 34px; object-fit: contain; flex: none; vertical-align: middle; }
 #save-flag { margin-top: 12px; padding: 8px 16px; font-weight: 650; }
 .leaderboard { margin-block: 16px; padding: 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
 .leaderboard table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 8px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -623,10 +622,28 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .passport .nick-fields,.passport #nick-hint { grid-column: 1; }
 .expedition-plate .picker { color: inherit; margin: 0; }
 .expedition-plate .picker legend { color: var(--paint-gold); font: 700 22px var(--paint-display-font); }
-.expedition-plate .flag-options label { min-height: 72px; display: flex; flex-wrap: wrap; justify-content: center;
-  gap: 5px; padding: 8px; text-align: center; background: var(--button-bg); color: var(--paint-text); }
-.expedition-plate .flag-options label span { flex-basis: 100%; }
-.expedition-plate .flag-options .flag-icon { width: 32px; height: 28px; }
+.expedition-plate .flag-options { gap: 8px; }
+.expedition-plate .flag-options label { --depth: 0px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr; justify-items: center; align-items: start; gap: 4px; padding: 6px;
+  border: 1px solid transparent; border-radius: 8px; box-shadow: none;
+  text-align: center; background: var(--paint-text-plate); color: var(--paint-text); }
+.expedition-plate .flag-options label:has(:checked) {
+  outline: 1px solid var(--paint-gold); outline-offset: -1px;
+  background: color-mix(in srgb, var(--paint-text-plate) 90%, var(--paint-aqua));
+}
+.expedition-plate .flag-options label:has(:focus-visible) { outline-offset: 2px; }
+.expedition-plate .flag-options input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
+.expedition-plate .flag-options label span { font-size: .8125rem; overflow-wrap: anywhere; }
+.expedition-plate .flag-options .flag-icon { display: block; width: 100%; height: 75px; }
+@media (max-width: 680px) {
+  .expedition-plate .flag-options { gap: 5px; }
+  .expedition-plate .flag-options .flag-icon { height: 62px; }
+}
+@media (forced-colors: active) {
+  .expedition-plate .flag-options label { border-color: ButtonText; }
+  .expedition-plate .flag-options label:has(:disabled) { border-color: GrayText; }
+  .expedition-plate .flag-options label:has(:checked) { outline-color: Highlight; }
+}
 .profile-totals { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; text-align: center; }
 .profile-totals dt { font-size: 13px; color: var(--paint-text-muted); }
 .profile-totals dd { color: var(--paint-text); font-weight: 700; }
@@ -704,7 +721,7 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .route-number { fill: var(--paint-text); font-size: 12px; font-weight: 750; }
 .route-pointer { fill: var(--paint-aqua); stroke: var(--paint-text-plate); stroke-width: 1; }
 .summit-flag { position: relative; justify-self: center; }
-.summit-flag .flag-icon { display: block; width: 92px; height: 72px; }
+.summit-flag .flag-icon { display: block; width: 50px; height: 62px; }
 .summit-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 4; }
 .summit-actions,.summit-rewards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .summit-actions button { padding-inline: 12px; font: 700 16px var(--paint-display-font); }
