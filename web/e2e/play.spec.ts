@@ -73,13 +73,20 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
     const before = submissions.attempted;
     await trail(index).click();
     await controls(false);
-    await expect(banner).toHaveText(/^(Dado: [1-6] · |¡Cumbre en )/, { timeout: 60_000 });
+    const outcome = page.locator('#banner');
+    await expect(outcome).toHaveAttribute('data-tone', /^(safe|danger|summit)$/, { timeout: 60_000 });
     await controls(true);
+    // Every confirmed turn includes the roll; the banner tone identifies the outcome.
+    const rollPrefix = /^Dado: ([1-6]) · /;
+    await expect(banner).toHaveText(rollPrefix);
     expect(submissions.attempted - before, 'RPC submissions for one turn').toBe(1);
     submissions.confirmed++;
     const result = await banner.innerText();
-    const summit = result.startsWith('¡Cumbre en ');
+    const roll = Number(result.match(rollPrefix)?.[1]);
+    const slide = roll <= index + 1;
+    const summit = await outcome.getAttribute('data-tone') === 'summit';
     if (summit) {
+      expect(slide, 'summit requires a safe roll').toBe(false);
       expect(previousCamp + index + 1, 'camp reachable with the selected trail').toBeGreaterThanOrEqual(6);
       expect(result).toContain(`¡Cumbre en ${previousTurns + 1} turnos! Plantaste tu bandera #${flags + 1}`);
       await expect(page.locator('#flags')).toHaveText(String(flags + 1));
@@ -88,8 +95,6 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const row = page.locator('#board-rows tr').filter({ hasText: shortAddress });
       await expect(row.getByText('Tú', { exact: true })).toBeVisible();
     } else {
-      const roll = Number(result.match(/^Dado: ([1-6])/)?.[1]);
-      const slide = roll <= index + 1;
       const camp = slide ? Math.max(0, previousCamp - Number(index === 2)) : previousCamp + index + 1;
       expect(camp, 'non-summit camp').toBeLessThan(6);
       expect(result).toContain(slide ? 'Derrumbe' : '¡Sendero seguro!');
