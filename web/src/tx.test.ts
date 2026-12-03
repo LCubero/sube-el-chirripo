@@ -220,6 +220,46 @@ describe('write controls', () => {
       expect(save.disabled).toBe(true);
       expect(node('banner-title').textContent).toBe('Bandera guardada.');
     }));
+
+  it('keeps the newer recovered flag when rechecking an older unknown save succeeds', () =>
+    withWriteControls(async ({ node, radios, player, stats, renderMountain, getStats, act, recoverAction,
+      settleRecovery, flush }) => {
+      const older = new transactions.PendingTxError('SUBMISSION_UNKNOWN', 'older-flag-hash', 120);
+      const newer = new transactions.PendingTxError('SUBMISSION_UNKNOWN', 'newer-flag-hash', 121);
+      const save = node('save-flag');
+      radios[0].fire('change');
+      act.mockRejectedValueOnce(older);
+      save.fire();
+      await flush();
+      expect(act).toHaveBeenNthCalledWith(1, { method: 'set_flag', player, style: 0 }, expect.any(Function));
+      expect(recoverAction).toHaveBeenNthCalledWith(1, older);
+      settleRecovery({ status: 'UNKNOWN' });
+      await flush();
+      expect(node('recovery-warning')).toHaveProperty('hidden', false);
+
+      getStats.mockResolvedValue({ ...stats, flag_style: 2 });
+      radios[2].fire('change');
+      act.mockRejectedValueOnce(newer);
+      save.fire();
+      await flush();
+      expect(act).toHaveBeenNthCalledWith(2, { method: 'set_flag', player, style: 2 }, expect.any(Function));
+      expect(recoverAction).toHaveBeenNthCalledWith(2, newer);
+      settleRecovery({ status: 'SUCCESS' });
+      await flush();
+      expect(renderMountain.mock.lastCall?.[1]).toBe(2);
+
+      node('recheck').fire();
+      await flush();
+      expect(recoverAction).toHaveBeenCalledTimes(3);
+      expect(recoverAction).toHaveBeenLastCalledWith(older);
+      settleRecovery({ status: 'SUCCESS' });
+      await flush();
+      expect(node('recovery-warning')).toHaveProperty('hidden', true);
+      expect(renderMountain.mock.lastCall?.[1]).toBe(2);
+      radios[2].fire('change');
+      expect(save.disabled).toBe(true);
+      expect(node('banner-title').textContent).toBe('Bandera guardada.');
+    }));
 });
 
 describe('recovery deadline', () => {

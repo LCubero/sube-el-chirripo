@@ -324,10 +324,10 @@ async function checkAction(action: TxAction, error: PendingTxError, shownAt = wr
     setMessage('restoreConfirmed');
   } else if (action.method === 'set_flag') {
     // Only the latest write may set the local override; the readback decides the rest.
-    if (isLatest) confirmFlag(action.style); else setMessage('flagSaved');
+    if (isLatest) { writesShown += 1; confirmFlag(action.style); } else setMessage('flagSaved');
   } else {
     setMessage('transactionConfirmed');
-    try { if (isLatest && result.returnValue) showTurn(decodeTurn(result.returnValue)); }
+    try { if (isLatest && result.returnValue) { const turn = decodeTurn(result.returnValue); writesShown += 1; showTurn(turn); } }
     catch { console.warn('[chirripo]', 'INVALID_RETURN_VALUE', error.hash.slice(0, 8)); }
   }
   await refreshPlayer(action.player);
