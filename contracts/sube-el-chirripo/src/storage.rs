@@ -57,7 +57,7 @@ pub fn live_climb(env: &Env, player: &Address) -> (Climb, bool) {
                 camp: 0,
                 expires_ledger: 0,
                 turns: 0,
-                hand: opening_hand(env, player),
+                hand: opening_hand(env, player, self::player(env, player).flags),
                 guide: false,
                 boots: 0,
                 erased: false,

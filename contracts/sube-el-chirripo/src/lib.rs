@@ -136,7 +136,7 @@ impl SubeElChirripo {
                 best: stats.best,
             }
             .publish(&env);
-            (0, opening_hand(&env, &player))
+            (0, opening_hand(&env, &player, stats.flags))
         } else {
             // A ranked player's row mirrors their record, so a quetzal found
             // between summits shows up (and breaks ties) right away.
@@ -280,12 +280,11 @@ fn contains(hand: Hand, card: u32) -> bool {
     hand.0 == card || hand.1 == card || hand.2 == card
 }
 
-fn opening_hand(env: &Env, player: &Address) -> Hand {
+fn opening_hand(env: &Env, player: &Address, flags: u32) -> Hand {
     use soroban_sdk::xdr::ToXdr;
 
-    // The getter and play must agree without a write or transaction-local seed.
-    // A stable per-player opening also prevents rerolling by waiting out expiry.
-    let mut seed = env.crypto().sha256(&player.clone().to_xdr(env)).to_array();
+    // The summit count changes the seed after a summit, but not after expiry.
+    let mut seed = env.crypto().sha256(&(player.clone(), flags).to_xdr(env)).to_array();
     let mut offset = 0;
     let mut weights = WEIGHTS;
     weights[GUIDE as usize..].fill(0);

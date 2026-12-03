@@ -276,6 +276,7 @@ fn play_requires_player_auth() {
 fn expiry_resets_hand_and_counts_one_fall() {
     let (env, client, player) = setup();
     let opening = client.climb(&player).hand;
+    assert_eq!(client.climb(&player).hand, opening);
     assert!(cards(opening).iter().all(|&card| card <= CAMP_CARD));
     let turn = (0..MAX_PLAYS)
         .map(|_| play_preferred(&client, &player, 0))
@@ -628,6 +629,52 @@ fn v5_route_and_opening() {
 }
 
 #[test]
+fn summit_can_change_the_opening_without_allowing_rerolls() {
+    let (env, client, player) = setup();
+    let opening = client.climb(&player).hand;
+    let mut climb = client.climb(&player);
+    climb.camp = SUMMIT_CAMP - 1;
+    climb.hand = (0, 1, CAMP_CARD);
+    climb.guide = true;
+    env.as_contract(&client.address, || {
+        crate::storage::save_climb(&env, &player, &mut climb);
+    });
+    let summit = client.play(&player, &0);
+    assert!(summit.summit);
+    assert_eq!(summit.flags, 1);
+    assert_ne!(summit.hand, opening);
+    assert!(cards(summit.hand).into_iter().all(|card| card <= CAMP_CARD));
+    assert_eq!(client.climb(&player).hand, summit.hand);
+    assert_eq!(client.climb(&player).hand, summit.hand);
+
+    let next = client.play(&player, &summit.hand.0);
+    assert!(!next.summit);
+    env.ledger().set_sequence_number(next.expires_ledger + 1);
+    assert_eq!(client.climb(&player).hand, summit.hand);
+}
+
+#[test]
+fn active_boots_are_excluded_even_when_absent_from_the_previous_hand() {
+    let (env, client, player) = setup();
+    let mut climb = client.climb(&player);
+    climb.hand = (0, 1, CAMP_CARD);
+    env.as_contract(&client.address, || {
+        // Find a deterministic seed whose control draw includes Botas.
+        for byte in 0..=u8::MAX {
+            let seed = soroban_sdk::Bytes::from_array(&env, &[byte; 32]);
+            env.prng().seed(seed.clone());
+            if crate::contains(crate::deal_hand(&env, &climb), crate::BOOTS) {
+                climb.boots = 2;
+                env.prng().seed(seed);
+                assert!(!crate::contains(crate::deal_hand(&env, &climb), crate::BOOTS));
+                return;
+            }
+        }
+        panic!("no control draw included Botas");
+    });
+}
+
+#[test]
 fn v5_bonuses_and_dealing() {
     let (env, client, player) = setup();
     let seed = |card, turns, guide, boots, erased| {
@@ -718,7 +765,7 @@ fn v5_nick_validates_and_updates_leaderboard() {
     assert_eq!(client.leaderboard().get(0).unwrap().nick, nick("A_9- b"));
     client.set_nick(&player, &nick("abcdefghijklmnop"));
     let snapshot = env.to_ledger_snapshot();
-    for bad in [" a ", "abcdefghijklmnopq", "abc!", "abc\t"] {
+    for bad in [" a ", "abcdefghijklmnopq", "abc!", "abc\t", "Ñandú"] {
         assert_eq!(client.try_set_nick(&player, &nick(bad)), Err(Ok(Error::InvalidNick)));
         assert_eq!(env.to_ledger_snapshot().ledger_entries, snapshot.ledger_entries);
     }
