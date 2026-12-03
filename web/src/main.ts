@@ -102,6 +102,7 @@ let testnet = false;
 let pending = false;
 let revision = 0;
 let handVerified = false;
+let confirmedPlayRev = 0n;
 let climbStart: { birds: number; shinies: number } | undefined;
 let summitSummary: { turn: Turn; record: boolean; birds?: number; shinies?: number } | undefined;
 let lastStats: Awaited<ReturnType<typeof getStats>> | undefined;
@@ -297,7 +298,7 @@ function showStats() {
   const remaining = stats?.bootsRemaining ?? 0;
   for (const [id, label] of [
     ['guide', t(stats?.guide ? 'guideActive' : 'guideInactive')],
-    ['boots', t('bootsActive', remaining)],
+    ['boots', !remaining ? t('bootsInactive') : remaining === 1 ? t('bootsActiveOne') : t('bootsActive', remaining)],
     ['erased', t(stats?.erased ? 'eraseUsed' : 'eraseReady')],
     ['shiny', t('shinies') + ': ' + (stats?.shinies ?? '—')],
   ]) {
@@ -394,6 +395,9 @@ async function refreshData(address: string | null, ticket: number) {
   const stats = address ? await getStats(address) : undefined;
   if (ticket !== revision) return;
   if (stats) {
+    // A current request can still hit an RPC ledger from before the confirmed play.
+    // Keep its displayed result and don't verify an older hand.
+    if (stats.rev < confirmedPlayRev) throw new Error('Climb read predates confirmed play');
     const previous = lastStats;
     if (!stats.expires_ledger) climbStart = { birds: stats.quetzals, shinies: stats.shinies };
     else if (previous && (stats.rev !== previous.rev || stats.quetzals !== previous.quetzals || stats.shinies !== previous.shinies)) climbStart = undefined;
@@ -447,6 +451,7 @@ async function toggleWallet(origin: HTMLButtonElement) {
         testnet = false;
         lastStats = undefined;
         handVerified = false;
+        confirmedPlayRev = 0n;
         climbStart = undefined;
         noticedExpiry = 0;
         awaitingFallCount = false;
@@ -507,6 +512,7 @@ function renderSummit() {
 
 function showTurn(turn: Turn, expected: bigint) {
   handVerified = false;
+  confirmedPlayRev = expected + 1n;
   const previous = lastStats?.rev === expected ? lastStats : undefined;
   const shinies = (lastStats?.shinies ?? 0) + Number(turn.shiny);
   if (!previous || turn.quetzals !== previous.quetzals + Number(turn.quetzal)) climbStart = undefined;
@@ -536,7 +542,7 @@ function showTurn(turn: Turn, expected: bigint) {
     rests: (lastStats?.rests ?? 0n) + BigInt(turn.rested),
     falls: lastStats?.falls ?? 0n,
     // Provisional display only; no play is enabled until climb() verifies the new hand.
-    rev: expected + 1n, shinies,
+    rev: confirmedPlayRev, shinies,
     hand: turn.hand, expires_ledger: turn.expires_ledger,
     camp: turn.summit ? 0 : turn.camp, minutes: turn.summit ? null : 60,
     flags: turn.flags, turns: turn.summit ? 0 : turn.turns, best: turn.best,

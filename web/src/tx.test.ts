@@ -36,6 +36,7 @@ describe('write controls', () => {
     textContent = '';
     value = '';
     focus() {}
+    prepend(child: Node) { this.children.unshift(child); }
     dataset: Record<string, string> = {};
     parentElement = { title: '' };
     classList = { add: vi.fn(), remove() {}, toggle() {} };
@@ -50,7 +51,8 @@ describe('write controls', () => {
     insertCell() { return new Node(); }
     append(...children: Node[]) { this.children.push(...children); }
     replaceChildren(...children: Node[]) { this.children = children; }
-    setAttribute() {}
+    attributes = new Map<string, string>();
+    setAttribute(name: string, value: string) { this.attributes.set(name, value); }
   }
 
   async function withWriteControls(check: (ui: ReturnType<typeof writeControls>) => Promise<void>) {
@@ -102,6 +104,7 @@ describe('write controls', () => {
       querySelector: (selector: string) => node(selector.slice(1)),
       addEventListener() {},
       createElement: (tag: string) => { const element = new Node(); if (tag === 'input') radios.push(element); return element; },
+      createElementNS: () => new Node(),
       querySelectorAll: () => [],
     });
     vi.doMock('./bindings/src/index.js', () => ({ Client: class extends Client {
@@ -152,6 +155,37 @@ describe('write controls', () => {
       trail.fire();
       await flush();
       expect(act).toHaveBeenNthCalledWith(2, expect.objectContaining({ expected: 12n }), expect.any(Function));
+    }));
+
+  it('keeps the last Boots charge spent when the confirmed play readback is stale', () =>
+    withWriteControls(async ({ node, trail, cardButtons, act, getStats, stats, flush }) => {
+      const active = { ...stats, bootsRemaining: 1, turns: 3, expires_ledger: 720 };
+      getStats.mockResolvedValue(active);
+      node('refresh').fire();
+      await flush();
+      expect(node('bonus-boots').textContent).toBe('Botas: +1 en 1 jugada');
+      expect(trail.attributes.get('aria-label')).toContain('Botas: +2 pasos');
+
+      act.mockResolvedValueOnce({ value: { best: 0, camp: 0, camp_before: 0, card: 3, expires_ledger: 725, flags: 0,
+        hand: active.hand, landslide: false, quetzal: false, shiny: false, quetzals: 0, rested: true, roll: 0, summit: false, turns: 4 } });
+      cardButtons[3].fire();
+      await flush();
+      expect(node('bonus-boots').textContent).toBe('Sin Botas');
+      expect(trail.attributes.get('aria-label')).not.toContain('Botas:');
+      expect(trail.disabled).toBe(true);
+
+      getStats.mockResolvedValue({ ...active, rev: active.rev + 1n, bootsRemaining: 0, turns: 4, expires_ledger: 725 });
+      node('refresh').fire();
+      await flush();
+      expect(node('bonus-boots').textContent).toBe('Sin Botas');
+      expect(trail.attributes.get('aria-label')).toContain('+1 paso');
+      expect(trail.disabled).toBe(false);
+
+      getStats.mockResolvedValue(active);
+      node('refresh').fire();
+      await flush();
+      expect(node('bonus-boots').textContent).toBe('Sin Botas');
+      expect(trail.attributes.get('aria-label')).not.toContain('Botas:');
     }));
 
   it('decodes the void return from abandon using the generated contract spec', () => {
@@ -213,7 +247,7 @@ describe('write controls', () => {
       act.mockResolvedValueOnce({ value: { camp: 12, camp_before: 9, card: 2, summit: true,
         best: 4, expires_ledger: 0, flags: 1, hand: [0, 1, 3], landslide: false,
         quetzal: false, shiny: false, quetzals: 0, rested: false, roll: 6, turns: 4 } });
-      getStats.mockResolvedValue({ ...stats, flags: 1 });
+      getStats.mockResolvedValue({ ...stats, rev: stats.rev + 1n, flags: 1 });
       cardButtons[2].fire();
       await flush();
       expect(node('camp').textContent).toBe('Cumbre del Chirripó');
@@ -240,7 +274,7 @@ describe('write controls', () => {
         expect(action).toEqual(expect.objectContaining({ method: 'play', card: 3, expected: 9n }));
         onStep('signature');
         expect(node('banner-title').textContent).toBe('Firma en Varial…');
-        getStats.mockResolvedValue({ ...expired, turns: 1, turns_total: 30n, rests: 1n, falls: 1n, expires_ledger: 1440, hand: [2, 1, 6] });
+        getStats.mockResolvedValue({ ...expired, rev: expired.rev + 1n, turns: 1, turns_total: 30n, rests: 1n, falls: 1n, expires_ledger: 1440, hand: [2, 1, 6] });
         return { value: { best: 0, camp_before: 0, camp: 0, card: 3, expires_ledger: 1440, flags: 3,
           hand: [2, 1, 6], landslide: false, quetzal: false, shiny: false, quetzals: 0, rested: true, roll: 0, summit: false, turns: 1 } };
       });

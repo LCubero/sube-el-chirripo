@@ -103,7 +103,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
     const marker = page.locator('[data-marker]');
     const previous = Number(await marker.getAttribute('data-step'));
     const guide = (await page.locator('#bonus-guide').textContent()) === 'Guía activa';
-    const boots = (await page.locator('#bonus-boots').textContent()) !== 'Botas 0 turnos';
+    const boots = (await page.locator('#bonus-boots').textContent()) !== 'Sin Botas';
     const { rev } = await readClimb();
     const playedCount = playedRevisions.length;
     if (index < 3) {
@@ -135,7 +135,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
         turns = Math.max(0, previousTurns - 1);
         await expect(page.locator('#bonus-erased')).toHaveText('Borrar usado');
       }
-      if (index === 6) await expect(page.locator('#bonus-boots')).toHaveText('Botas 3 turnos');
+      if (index === 6) await expect(page.locator('#bonus-boots')).toHaveText('Botas: +1 en 3 jugadas');
     } else {
       const rollPrefix = /^Dado: ([1-6]) · /;
       expect(result).toMatch(rollPrefix);
