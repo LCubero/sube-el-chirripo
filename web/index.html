@@ -37,7 +37,7 @@
 <nav class="menu" data-label="navigation">
 <button type="button" class="icon-action" data-destination="home" data-label="navHome" aria-current="page"><svg aria-hidden="true"><use href="#i-mountain"/></svg><span data-msg="navHome"></span></button>
 <button type="button" class="icon-action" data-destination="game" data-label="navGame"><svg aria-hidden="true"><use href="#i-tent"/></svg><span data-msg="navGame"></span></button>
-<button type="button" class="icon-action" data-destination="cards" data-label="navCards" data-open="cards" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-cards"/></svg><span data-msg="navCards"></span></button>
+<button type="button" class="icon-action" data-destination="cards" data-label="navCards"><svg aria-hidden="true"><use href="#i-cards"/></svg><span data-msg="navCards"></span></button>
 <button type="button" class="icon-action" data-destination="ranking" data-label="navRanking" data-open="ranking" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span data-msg="navRanking"></span></button>
 <button type="button" class="icon-action" data-destination="profile" data-label="navProfile" data-open="statistics" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="navProfile"></span></button>
 <button type="button" class="icon-action" data-destination="guide" data-label="navGuide" data-open="help" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-info"/></svg><span data-msg="navGuide"></span></button>
@@ -66,7 +66,7 @@
 </div>
 </div>
 <div class="intro-tiles">
-<button type="button" class="icon-action" data-open="help" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-cards"/></svg><span><strong data-msg="tileCards"></strong><small data-msg="tileCardsDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+<button type="button" class="icon-action" data-destination="cards"><svg aria-hidden="true"><use href="#i-cards"/></svg><span><strong data-msg="tileCards"></strong><small data-msg="tileCardsDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
 <button type="button" class="icon-action" data-open="statistics" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-flag"/></svg><span><strong data-msg="tileProfile"></strong><small data-msg="tileProfileDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
 <button type="button" class="icon-action" data-open="ranking" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span><strong data-msg="navRanking"></strong><small data-msg="tileRankingDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
 </div>
@@ -94,6 +94,15 @@
 </div>
 </div>
 </section>
+</section>
+<section id="catalogue" class="catalogue" aria-labelledby="catalogue-title" hidden>
+<header><h2 id="catalogue-title" data-msg="catalogueTitle"></h2><p data-msg="catalogueHint"></p></header>
+<div class="catalogue-filters" role="group" data-label="cardFilter">
+<button type="button" data-filter="all" data-msg="filterAll" aria-pressed="true"></button>
+<button type="button" data-filter="trails" data-msg="filterTrails" aria-pressed="false"></button>
+<button type="button" data-filter="support" data-msg="filterSupport" aria-pressed="false"></button>
+</div>
+<div id="catalogue-cards" class="catalogue-cards"></div>
 </section>
 <section class="stats" data-label="stats">
 <header class="place"><div><span id="camp"></span> <span id="altitude"></span></div><h2 id="step-count"></h2></header>
@@ -130,20 +139,20 @@
 <div class="hand-controls">
 <p id="selection-summary" role="status"></p>
 <button id="play-card" type="button" data-msg="playCard" aria-describedby="selection-summary" disabled></button>
-<button id="detail-card" type="button" data-msg="detailCard" data-open="card" aria-haspopup="dialog" disabled></button>
+<button id="detail-card" class="card-info" type="button" data-open="card" aria-haspopup="dialog" disabled><span aria-hidden="true">ⓘ</span> <span data-msg="detailCard"></span></button>
 </div>
 </section>
 </main>
 <template id="card-templates">
-<button class="trail" data-card="0" disabled><svg class="trail-art" aria-hidden="true"><use href="#i-forest"/></svg><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
-<button class="trail" data-card="1" disabled><svg class="trail-art" aria-hidden="true"><use href="#i-forest"/></svg><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
-<button class="trail" data-card="2" disabled><svg class="trail-art" aria-hidden="true"><use href="#i-forest"/></svg><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
-<button class="trail" data-card="3" disabled><svg class="trail-art" aria-hidden="true"><use href="#i-tent"/></svg><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
-<button class="trail rare" data-card="4" disabled><svg class="trail-art" aria-hidden="true"><use href="#i-check"/></svg><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
-<button class="trail rare" data-card="5" disabled><svg class="trail-art" aria-hidden="true"><use href="#i-counter"/></svg><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
-<button class="trail rare" data-card="6" disabled><svg class="trail-art" aria-hidden="true"><use href="#i-mountain"/></svg><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
+<button class="trail" data-card="0" disabled><span class="trail-art" aria-hidden="true"></span><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
+<button class="trail" data-card="1" disabled><span class="trail-art" aria-hidden="true"></span><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
+<button class="trail" data-card="2" disabled><span class="trail-art" aria-hidden="true"></span><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
+<button class="trail" data-card="3" disabled><span class="trail-art" aria-hidden="true"></span><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
+<button class="trail rare" data-card="4" disabled><span class="trail-art" aria-hidden="true"></span><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
+<button class="trail rare" data-card="5" disabled><span class="trail-art" aria-hidden="true"></span><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
+<button class="trail rare" data-card="6" disabled><span class="trail-art" aria-hidden="true"></span><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
 </template>
-<dialog id="panel-card" aria-labelledby="title-card"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-info"/></svg><h2 id="title-card"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><p id="card-values"></p><p id="card-description"></p></div></dialog>
+<dialog id="panel-card" aria-labelledby="title-card"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-info"/></svg><h2 id="title-card"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet card-detail"><img id="card-scene" alt=""><p id="card-description"></p><ul id="card-values"></ul></div></dialog>
 <dialog id="panel-milestone" closedby="any" aria-labelledby="title-milestone">
   <header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-info"/></svg><h2 id="title-milestone"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header>
   <div class="sheet"><p id="milestone-position"></p><p id="milestone-fact"></p></div>

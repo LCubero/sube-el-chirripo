@@ -12,6 +12,11 @@ export const camps = [
 ].map(camp => ({ ...camp, name: camp.lines.join(' ') }));
 
 const es = {
+  catalogueTitle: 'Las cartas del juego', catalogueHint: 'Abre una carta para conocer su efecto, coste y riesgo.',
+  cardFilter: 'Tipo de carta', filterAll: 'Todas', filterTrails: 'Senderos', filterSupport: 'Apoyo',
+  cardBack: 'Reverso compartido', cardBackDetail: 'Todas las cartas muestran este reverso antes de girar. El reverso no se juega.',
+  deckWeight: 'Aparece {0} % · Frecuencia en el mazo', notInitial: 'Nunca en la mano inicial',
+  bootsLabel: 'Botas',
   oneStep: "{0} paso",
   steps: "{0} pasos",
   trailStayDetail: "Si hay un derrumbe, te quedas donde estás.",
@@ -209,6 +214,11 @@ const es = {
 export type Message = keyof typeof es;
 
 const en: Record<Message, string> = {
+  catalogueTitle: 'Cards of the climb', catalogueHint: 'Open a card to see its effect, cost and risk.',
+  cardFilter: 'Card type', filterAll: 'All', filterTrails: 'Trails', filterSupport: 'Support',
+  cardBack: 'Shared card back', cardBackDetail: 'Every card shows this back before it flips. The back is not playable.',
+  deckWeight: 'Appears {0}% · Deck frequency', notInitial: 'Never in the opening hand',
+  bootsLabel: 'Boots',
   oneStep: "{0} step",
   steps: "{0} steps",
   trailStayDetail: "If there is a landslide, you stay where you are.",

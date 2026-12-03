@@ -1,3 +1,4 @@
+import { catalogueCards, detailCopy, isRare, type CardEntry, type CardFilter } from './catalogue.ts';
 import { averageTurns, cardCopy, describeTurn, isPlayable, isTrail, riskPercent, turnCues } from './cards.ts';
 import './style.css';
 import { HandSelection } from './selection.ts';
@@ -49,13 +50,15 @@ let screen = initialScreen;
 function showScreen(destination: Destination) {
   screen = navigate(screen, destination);
   intro.hidden = screen !== 'home';
-  game.classList.toggle('show-intro', screen === 'home');
+  el('catalogue').hidden = screen !== 'cards';
+  game.classList.toggle('show-intro', screen !== 'game');
   for (const tab of tabs) {
     if (tab.dataset.destination === screen) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
 }
 for (const tab of tabs) tab.addEventListener('click', () => showScreen(tab.dataset.destination as Destination));
+intro.querySelector('[data-destination=cards]')!.addEventListener('click', () => showScreen('cards'));
 introPlay.addEventListener('click', () => { showScreen('game'); el('game-title').focus(); });
 showScreen(screen);
 const refresh = el<HTMLButtonElement>('refresh');
@@ -63,17 +66,45 @@ const install = el<HTMLAnchorElement>('install');
 const friendbot = el<HTMLAnchorElement>('friendbot');
 const handDock = el('hand');
 const buttons = [...el<HTMLTemplateElement>('card-templates').content.querySelectorAll<HTMLButtonElement>('[data-card]')];
-let inspectedCard: number | undefined;
+let inspectedCard: CardEntry | undefined;
+let inspectHand = false;
+const cardArt = (entry: CardEntry, kind: 'card' | 'scene' = 'card') =>
+  artUrl(entry === 'back' ? 'card-back' : `${kind}-${entry}` as Parameters<typeof artUrl>[0]);
+const catalogueButtons = catalogueCards('all').map(entry => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'shelf-card';
+  button.dataset.open = 'card';
+  button.dataset.type = String(entry);
+  button.setAttribute('aria-haspopup', 'dialog');
+  if (entry !== 'back' && isRare(entry)) button.classList.add('rare');
+  button.style.setProperty('--card-art', `url("${cardArt(entry)}")`);
+  button.addEventListener('click', () => {
+    inspectHand = false;
+    inspectedCard = entry;
+    showCardDetail();
+  });
+  el('catalogue-cards').append(button);
+  return { entry, button };
+});
+const filterButtons = [...document.querySelectorAll<HTMLButtonElement>('#catalogue [data-filter]')];
+for (const filter of filterButtons) filter.addEventListener('click', () => {
+  const entries = catalogueCards(filter.dataset.filter as CardFilter);
+  for (const { entry, button } of catalogueButtons) button.hidden = !entries.includes(entry);
+  for (const button of filterButtons) button.setAttribute('aria-pressed', String(button === filter));
+});
 const selection = new HandSelection();
 const playCard = el<HTMLButtonElement>('play-card');
 const detailCard = el<HTMLButtonElement>('detail-card');
-const cardSlots = buttons.map(button => {
+const cardSlots = buttons.map((button, id) => {
+  button.dataset.type = String(id);
+  button.style.setProperty('--card-art', `url("${cardArt(id)}")`);
   const slot = document.createElement('div');
   slot.className = 'card-slot';
   const back = document.createElement('div');
   back.className = 'card-back';
   back.setAttribute('aria-hidden', 'true');
-  back.innerHTML = '<svg viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 35 16 24 21 27 28 13 36 11 42 23 47 21 60 35Z"/><path d="M12 41h40M26 35l9-8-5-4 6-12"/><circle cx="49" cy="10" r="3" fill="currentColor" stroke="none"/></svg>';
+  back.style.setProperty('--card-art', `url("${cardArt('back')}")`);
   slot.append(button, back);
   // A tap during the flip selects the card just like a tap on the front.
   back.addEventListener('click', () => button.click());
@@ -196,10 +227,19 @@ function updateCopy() {
 
 function showCardDetail() {
   if (inspectedCard === undefined) return;
-  const copy = cardCopy(inspectedCard, lastStats?.guide, lastStats?.bootsRemaining);
+  const copy = detailCopy(inspectedCard, inspectHand && lastStats?.guide, inspectHand ? lastStats?.bootsRemaining : 0);
+  const image = el<HTMLImageElement>('card-scene');
+  image.classList.toggle('shared-back', inspectedCard === 'back');
+  image.src = cardArt(inspectedCard, 'scene');
   el('title-card').textContent = copy.name;
-  el('card-values').textContent = copy.lines.join(' · ');
   el('card-description').textContent = copy.detail;
+  const values = [copy.gain, copy.risk, copy.cost, copy.frequency, copy.notInitial].filter(Boolean);
+  el('card-values').hidden = !values.length;
+  el('card-values').replaceChildren(...values.map(value => {
+    const item = document.createElement('li');
+    item.textContent = value;
+    return item;
+  }));
 }
 
 function showCardCopy() {
@@ -212,18 +252,26 @@ function showCardCopy() {
       span.textContent = value;
       if (i === 0 && copy.boosted) {
         span.classList.add('card-highlight');
-        span.setAttribute('aria-label', t('bootsBoost', value));
-        const foot = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        const use = document.createElementNS(foot.namespaceURI, 'use');
-        use.setAttribute('href', '#i-boots');
-        foot.setAttribute('aria-hidden', 'true');
-        foot.append(use);
-        span.prepend(foot);
+        const label = document.createElement('small');
+        label.className = 'boots-label card-highlight';
+        label.textContent = t('bootsLabel');
+        return [span, label];
       }
       if (i === 1 && copy.protected) span.classList.add('card-highlight');
       return span;
-    }));
+    }).flat());
     button.setAttribute('aria-label', [copy.name, ...copy.lines.map((line, i) => i === 0 && copy.boosted ? t('bootsBoost', line) : line)].join(' · '));
+  }
+  for (const { entry, button } of catalogueButtons) {
+    const copy = detailCopy(entry);
+    const name = document.createElement('strong');
+    name.textContent = copy.name;
+    const summary = document.createElement('span');
+    if (entry !== 'back') {
+      const [gain, risk, effect, cost] = cardCopy(entry).lines;
+      summary.textContent = (isTrail(entry) ? [gain, risk] : [effect, cost]).join(' · ');
+    }
+    button.replaceChildren(name, summary);
   }
   showCardDetail();
 }
@@ -713,6 +761,7 @@ playCard.addEventListener('click', () => {
     runAction(player => ({ method: 'play', player, card, expected }))).finally(showSelection);
 });
 detailCard.addEventListener('click', () => {
+  inspectHand = true;
   inspectedCard = selection.card;
   showCardDetail();
 });
@@ -781,7 +830,6 @@ for (const panel of document.querySelectorAll<HTMLDialogElement>('dialog')) {
   const openers = [...document.querySelectorAll<HTMLButtonElement>(`[data-open="${panel.id.slice('panel-'.length)}"]`)];
   const close = panel.querySelector<HTMLButtonElement>('[data-close]')!;
   let lastOpener: HTMLButtonElement | undefined;
-  if (panel.id === 'panel-help') openers.push(document.querySelector<HTMLButtonElement>('.menu [data-open="cards"]')!);
   for (const opener of openers) opener.addEventListener('click', () => {
     const parent = opener.closest('dialog');
     if (parent) {

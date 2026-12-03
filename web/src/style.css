@@ -423,28 +423,37 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @supports (width: round(down, 10px, 1px)) {
   .trails { grid-template-columns: repeat(3,round(down,calc((100% - 16px) / 3),1px)); justify-content: center; }
 }
-.card-slot { display: grid; width: 100%; min-width: 0; aspect-ratio: 5 / 7;
-  min-block-size: 142px; border-radius: 15px; background: var(--panel); }
-button.trail { display: grid; text-align: center; padding: clamp(2px,.55vw,8px) 2px 0; min-width: 0; min-height: 0;
-  border-radius: 15px; --depth: 0px;
-  --risk: var(--niebla); --control-ink: var(--nube); --face: var(--roca); --face-end: var(--granito-noche); --frame: var(--risk); }
-button.trail[data-card="0"] { --face: var(--roca); --face-end: var(--granito-noche); --risk: var(--frailejon); --frame: var(--risk); }
-button.trail[data-card="1"] { --face: var(--madera-rotulo); --face-end: var(--granito-noche); --risk: var(--ocre-rotulo); --frame: var(--risk); }
-button.trail[data-card="2"] { --face: var(--danger-bg); --face-end: var(--granito-noche); --risk: var(--tierra); --frame: var(--risk); }
-:root[data-theme="light"] button.trail[data-card="2"]:not(:disabled) { --face: var(--madera-rotulo); }
-button.trail { grid-area: 1 / 1; position: relative; backface-visibility: hidden; }
-/* Hidden except while it covers the card; while visible it forwards taps to the card (main.ts). */
-.card-back { grid-area: 1 / 1; z-index: 1; display: grid; place-items: center; visibility: hidden; cursor: pointer;
-  border: 1px solid var(--button-frame); border-radius: 15px;
-  background: var(--panel); color: var(--accent); opacity: 0; backface-visibility: hidden; }
-.card-back svg { width: 62%; max-width: 88px; }
-button.trail:disabled { --face: var(--button-muted-face); --face-end: var(--button-muted-face);
-  --control-ink: var(--button-muted-ink); --frame: var(--button-frame); --rest: none; }
+.card-slot { display: grid; width: 100%; min-width: 0; aspect-ratio: 5 / 8;
+  min-block-size: 212px; border-radius: 15px; background: var(--paint-text-plate); }
+:root {
+  --paint-safe-frame: #83ad69; --paint-normal-frame: #77aed9; --paint-shortcut-frame: #cf7969;
+  --paint-camp-frame: #d4a762; --paint-guide-frame: #b28bd5; --paint-erase-frame: #6cac9e;
+}
+[data-type="0"] { --card-type: var(--paint-safe-frame); }
+[data-type="1"] { --card-type: var(--paint-normal-frame); }
+[data-type="2"] { --card-type: var(--paint-shortcut-frame); }
+[data-type="3"] { --card-type: var(--paint-camp-frame); }
+[data-type="4"] { --card-type: var(--paint-guide-frame); }
+[data-type="5"] { --card-type: var(--paint-erase-frame); }
+:is([data-type="6"], [data-type="back"]) { --card-type: var(--paint-gold); }
+:is(button.trail, .shelf-card) {
+  display: grid; text-align: center; min-width: 0; --depth: 0px;
+  border: 2px solid var(--card-type); border-radius: var(--paint-frame-radius);
+  color: var(--paint-text); background: var(--paint-text-plate); box-shadow: var(--paint-lift-shadow);
+}
+button.trail { grid-area: 1 / 1; position: relative; backface-visibility: hidden;
+  grid-template-rows: minmax(62px, 2fr) minmax(140px, 3fr); gap: 4px; padding: 2px; }
+.trail-art, .shelf-card::before { display: block; width: 100%; height: 100%; min-height: 0;
+  border-radius: var(--paint-plate-radius); background: var(--card-art) center top / 100% auto no-repeat; }
+.card-back { grid-area: 1 / 1; z-index: 1; visibility: hidden; cursor: pointer;
+  border: 1px solid var(--paint-gold); border-radius: 15px;
+  background: var(--paint-text-plate) var(--card-art) center / 100% 100% no-repeat;
+  opacity: 0; backface-visibility: hidden; }
+button.trail:disabled { background: var(--button-muted-face); color: var(--button-muted-ink);
+  border-color: var(--button-frame); border-style: dashed; box-shadow: none; }
 button.trail:disabled .card-highlight { color: var(--accent); }
-button.trail.picked { transform: translateY(-3px); }
-.trail-art { display: none; }
-.trail-name { display: block; font-size: clamp(12px,2.75vw,16px); }
-button.trail.rare { outline: 1px solid var(--ocre-rotulo); outline-offset: -3px; }
+.trail-name { display: block; font: 700 clamp(13px, 2.75vw, 19px)/1.1 var(--paint-display-font); }
+button:is(.trail, .shelf-card).rare { box-shadow: inset 0 0 0 2px var(--paint-gold); }
 button.trail[aria-pressed="true"] { outline: 3px solid var(--paint-aqua); outline-offset: 1px; }
 button.trail:focus-visible { outline: 2px solid var(--paint-gold); outline-offset: 1px; }
 button.trail[aria-pressed="true"]:focus-visible { outline-offset: 2px; box-shadow: inset 0 0 0 3px var(--paint-aqua); }
@@ -458,14 +467,35 @@ button.trail.rare::after { content: ''; position: absolute; inset: 14% 3px;
   74% { opacity: .75; }
   to { opacity: 0; transform: translateY(6px); }
 }
-button.trail > span { display: grid; grid-template-rows: auto minmax(0,1fr); min-width: 0; min-height: 0; line-height: 1.08; }
+button.trail > span:not(.trail-art) { display: grid; grid-template-rows: auto minmax(0,1fr); min-width: 0; min-height: 0; line-height: 1.08; }
 .trail-mobile { display: flex; flex-direction: column; justify-content: space-evenly; min-height: 0;
   font-size: clamp(11px,2.6vw,14px); }
 .card-gain { font-size: clamp(11px,2.8vw,16px); font-weight: 800; }
-.card-gain svg { width: .85em; height: .85em; vertical-align: baseline; margin-inline-end: 2px; }
+.boots-label { font-size: inherit; }
 .bonus svg { width: 14px; height: 14px; vertical-align: middle; margin-inline-end: 2px; }
-.card-highlight { color: var(--ocre-rotulo); font-weight: 750; }
-.card-cost { border-top: 1px solid var(--line); padding-block: 2px 4px; }
+.card-highlight { color: var(--paint-aqua); font-weight: 750; }
+.card-cost { border-top: 1px solid var(--paint-edge); padding-block: 2px; }
+.catalogue { width: min(100%, 1220px); justify-self: center; align-self: start;
+  padding: clamp(12px, 3vw, 32px); border-radius: var(--paint-frame-radius);
+  background: var(--paint-plate); color: var(--paint-text); }
+.catalogue header { border-bottom: 1px solid var(--paint-edge); padding-bottom: 12px; margin-bottom: 16px; }
+.catalogue h2 { margin: 0; color: var(--paint-gold); font: 700 clamp(26px, 4vw, 44px) var(--paint-display-font); }
+.catalogue-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.catalogue-filters button { --depth: 0px; background: var(--paint-text-plate); color: var(--paint-text); }
+.catalogue-filters [aria-pressed="true"] { color: var(--paint-gold); border-color: currentColor; box-shadow: var(--paint-plate-shadow); }
+.catalogue-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 2vw, 24px); }
+.shelf-card { grid-template-rows: auto auto minmax(2.5em, auto); justify-items: center;
+  align-content: start; gap: 8px; padding: 8px; min-height: 186px; }
+.shelf-card::before { content: ''; width: min(100%, 180px); height: auto; aspect-ratio: 10 / 7; }
+.shelf-card[data-type="back"]::before { background-size: contain; background-position: center; }
+.shelf-card strong { font: 700 clamp(15px, 2vw, 22px) var(--paint-display-font); }
+.shelf-card span { color: var(--paint-text-muted); font-size: 12px; }
+.card-detail { background: var(--paint-text-plate); color: var(--paint-text); }
+.card-detail img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--paint-plate-radius); }
+.card-detail img.shared-back { object-fit: contain; }
+#card-values { padding-inline-start: 20px; }
+@media (max-width: 680px) { .catalogue-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (forced-colors: active) { :is(button.trail, .shelf-card) { border-color: ButtonText; } }
 .bonus svg { color: var(--paint-gold); }
 .banner .sighting:not([hidden]) { justify-content: center; }
 .sighting.shiny,.shiny-bird { color: var(--ocre-rotulo); }
