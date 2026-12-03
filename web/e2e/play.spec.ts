@@ -21,7 +21,13 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
   const intro = page.locator('#intro');
   const trail = (n: number) => page.locator(`[data-card="${n}"]`);
   const cards = page.locator('#hand [data-card]');
-  const open = (id: string) => page.locator('.menu [data-open="' + id + '"]').click();
+  const open = async (id: string) => {
+    const opener = (panel: string) => page.locator('.menu, .session').locator('[data-open="' + panel + '"]');
+    if (id === 'flag') {
+      await opener('statistics').click();
+      await page.locator('#panel-statistics [data-open="flag"]').click();
+    } else await opener(id).click();
+  };
   const close = () => page.keyboard.press('Escape');
   async function preferred() {
     for (const index of [4, 6, 5, 2, 1, 0, 3]) if (await trail(index).count()) return index;
@@ -183,7 +189,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const sound = page.locator('#sound');
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.emulateMedia({ reducedMotion: 'no-preference' });
-      const rules = page.getByRole('button', { name: 'Cómo se juega' });
+      const rules = intro.getByRole('button', { name: 'Cómo se juega' });
       await rules.focus();
       await page.keyboard.press('Enter');
       await expect(page.getByRole('dialog', { name: 'Cómo se juega' })).toBeVisible();

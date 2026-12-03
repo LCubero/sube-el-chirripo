@@ -9,6 +9,8 @@ import { confirmationFailure, PendingTxError, TxError, type TxAction, type TxSte
 import { camps, locale, preference, remember, t, setLocale, trails } from './i18n.ts';
 import type { Message } from './i18n.ts';
 import { setupIntroCarousel } from './intro.ts';
+import { artUrl } from './assets.ts';
+import { initialScreen, navigate, type Destination } from './screens.ts';
 import { renderMountain } from './mountain.ts';
 import { animateMarker, animateLandslide, animateSummit, animateQuetzal, showDie } from './effects.ts';
 import { shouldReduceMotion } from './preferences.ts';
@@ -36,6 +38,23 @@ const introConnect = el<HTMLButtonElement>('intro-connect');
 const logout = el<HTMLButtonElement>('logout');
 const game = document.querySelector<HTMLElement>('.game')!;
 setupIntroCarousel(el('intro-carousel'));
+intro.style.setProperty('--hero-art', `url("${artUrl('hero')}")`);
+const introPlay = el<HTMLButtonElement>('intro-play');
+const tabs = [...document.querySelectorAll<HTMLButtonElement>('.menu [data-destination]')];
+let screen = initialScreen;
+
+function showScreen(destination: Destination) {
+  screen = navigate(screen, destination);
+  intro.hidden = screen !== 'home';
+  game.classList.toggle('show-intro', screen === 'home');
+  for (const tab of tabs) {
+    if (tab.dataset.destination === screen) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+}
+for (const tab of tabs) tab.addEventListener('click', () => showScreen(tab.dataset.destination as Destination));
+introPlay.addEventListener('click', () => { showScreen('game'); el('game-title').focus(); });
+showScreen(screen);
 const refresh = el<HTMLButtonElement>('refresh');
 const install = el<HTMLAnchorElement>('install');
 const friendbot = el<HTMLAnchorElement>('friendbot');
@@ -257,8 +276,8 @@ function renderBanner() {
 }
 
 function syncControls() {
-  intro.hidden = Boolean(player);
-  game.classList.toggle('show-intro', !player);
+  introConnect.hidden = Boolean(player);
+  introPlay.hidden = !player;
   introConnect.disabled = connect.disabled = refresh.disabled = recheck.disabled = pending;
   el('recovery-warning').hidden = !uncertain;
   if (uncertain) explorer.href = 'https://stellar.expert/explorer/testnet/tx/' + encodeURIComponent(uncertain.error.hash);
@@ -463,24 +482,28 @@ async function toggleWallet(origin: HTMLButtonElement) {
         uncertain = undefined;
         showStats();
         showBoard();
+        showScreen('home');
         setMessage('disconnected');
+        introConnect.focus();
         return;
       }
       player = await connectWallet();
       if (!player) {
+        showScreen('home');
         install.hidden = false;
         setMessage('missing');
         return;
       }
+      showScreen('game');
       setMessage('connected');
       syncControls();
-      if (fromIntro && document.activeElement === document.body) el('game-title').focus();
+      if (fromIntro) el('game-title').focus();
       await refreshPlayer(player);
     } catch (error) {
       setMessage(error instanceof WalletError ? error.key : 'walletFailed');
     }
   });
-  if ((fromIntro || origin === logout) && !player && document.activeElement === document.body) introConnect.focus();
+  if (!player && !intro.hidden && document.activeElement === document.body) introConnect.focus();
 }
 connect.addEventListener('click', () => void toggleWallet(connect));
 logout.addEventListener('click', () => { if (player) void toggleWallet(logout); });
@@ -737,9 +760,14 @@ for (const panel of document.querySelectorAll<HTMLDialogElement>('dialog')) {
   const openers = [...document.querySelectorAll<HTMLButtonElement>(`[data-open="${panel.id.slice('panel-'.length)}"]`)];
   const close = panel.querySelector<HTMLButtonElement>('[data-close]')!;
   let lastOpener: HTMLButtonElement | undefined;
+  if (panel.id === 'panel-help') openers.push(document.querySelector<HTMLButtonElement>('.menu [data-open="cards"]')!);
   if (panel.id === 'panel-card') openers.push(...cardSlots.map(card => card.info));
   for (const opener of openers) opener.addEventListener('click', () => {
-    lastOpener = opener;
+    const parent = opener.closest('dialog');
+    if (parent) {
+      parent.close();
+      lastOpener = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
+    } else lastOpener = opener;
     panel.showModal();
   });
   close.addEventListener('click', () => panel.close());

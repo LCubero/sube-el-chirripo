@@ -39,6 +39,7 @@ describe('write controls', () => {
     prepend(child: Node) { this.children.unshift(child); }
     dataset: Record<string, string> = {};
     parentElement = { title: '' };
+    style = { setProperty: vi.fn() };
     classList = { add: vi.fn(), remove() {}, toggle() {} };
     children: Node[] = [];
     open = false;
