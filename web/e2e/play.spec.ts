@@ -21,13 +21,8 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
   const intro = page.locator('#intro');
   const trail = (n: number) => page.locator(`[data-card="${n}"]`);
   const cards = page.locator('#hand [data-card]');
-  const open = async (id: string) => {
-    const opener = (panel: string) => page.locator('.menu, .session').locator('[data-open="' + panel + '"]');
-    if (id === 'flag') {
-      await opener('statistics').click();
-      await page.locator('#panel-statistics [data-open="flag"]').click();
-    } else await opener(id).click();
-  };
+  const navigate = (screen: string) => page.locator(`.menu [data-destination="${screen}"]`).click();
+  const open = (id: string) => page.locator('.session [data-open="' + id + '"]').click();
   const close = () => page.keyboard.press('Escape');
   async function preferred() {
     for (const index of [4, 6, 5, 2, 1, 0, 3]) if (await trail(index).count()) return index;
@@ -176,7 +171,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const ranking = intro.getByRole('button', { name: 'Ver ranking', exact: true });
       await ranking.click();
       await expect(page.locator('#panel-ranking')).toBeVisible();
-      await close();
+      await page.locator('#ranking-back').click();
       await expect(ranking).toBeFocused();
       await expect(intro).toBeVisible();
       await expect(page.locator('#address')).toBeHidden();
@@ -198,9 +193,13 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const rules = intro.getByRole('button', { name: 'Cómo se juega' });
       await rules.focus();
       await page.keyboard.press('Enter');
-      await expect(page.getByRole('dialog', { name: 'Cómo se juega' })).toBeVisible();
-      await close();
-      await expect(rules).toBeFocused();
+      // «Cómo se juega» now opens the Guía screen (T26.6), not a dialog.
+      await expect(page.locator('#panel-help')).toBeVisible();
+      await expect(page.locator('#title-help')).toHaveText('Cómo jugar');
+      await expect(page.locator('.menu [data-destination="guide"]')).toHaveAttribute('aria-current', 'page');
+      await page.locator('.menu [data-destination="home"]').click();
+      await expect(intro).toBeVisible();
+      await expect(page.locator('#panel-help')).toBeHidden();
       await expect(root).toHaveAttribute('lang', 'es');
       await connect();
       await open('options');
@@ -238,11 +237,11 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await connect(true);
     });
     await step('02-trails-summit-leaderboard', async () => {
-      await open('statistics');
+      await navigate('profile');
       const initial = await numericStat('stat-turns_total');
       const rests = await numericStat('stat-rests');
       const flags = await numericStat('stat-flags');
-      await close();
+      await navigate('game');
       let reached = false;
       let paid = 0;
       let camped = 0;
@@ -264,13 +263,11 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await expect(page.locator('#step-count')).toHaveText('Paso 0 de 12');
       await controls(true);
       expect(await cards.evaluateAll(nodes => nodes.map(node => Number(node.getAttribute('data-card'))))).toEqual((await readClimb()).hand);
-      await open('statistics');
+      await navigate('profile');
       expect(await numericStat('stat-turns_total')).toBe(initial + paid);
       expect(await numericStat('stat-rests')).toBe(rests + camped);
       expect(await numericStat('stat-flags')).toBe(flags + 1);
       await expect(page.locator('#stat-best')).toHaveText(/^\d+ turnos$/);
-      await close();
-      await open('options');
       const nick = `QA ${Date.now().toString(36)}`;
       const before = submissions.attempted;
       await page.locator('#nick').fill('Ñandú');
@@ -283,11 +280,11 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await controls(true);
       expect(submissions.attempted - before).toBe(1);
       submissions.confirmed++;
-      await open('ranking');
+      await navigate('ranking');
       const row = page.locator('#board-rows tr').filter({ hasText: shortAddress });
       await expect(row.getByText(nick, { exact: true })).toBeVisible();
       await expect(row.getByText('Tú', { exact: true })).toBeVisible();
-      await close();
+      await navigate('game');
     });
     await step('02b-abandon', async () => {
       const abandon = page.locator('#abandon');
@@ -309,11 +306,11 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       expect(submissions.attempted).toBe(beforeInfo);
       await play(await preferred());
       await expect(abandon).toBeEnabled();
-      await open('statistics');
+      await navigate('profile');
       const falls = await numericStat('stat-falls');
       const flags = await numericStat('stat-flags');
       const best = await page.locator('#stat-best').innerText();
-      await close();
+      await navigate('game');
       const before = submissions.attempted;
       await abandon.click();
       const confirmation = page.getByRole('dialog', { name: 'Abandonar subida' });
@@ -329,16 +326,16 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await expect(abandon).toBeDisabled();
       await expect(page.locator('#step-count')).toHaveText('Paso 0 de 12');
       expect((await readClimb()).hand).toEqual(opening);
-      await open('statistics');
+      await navigate('profile');
       expect(await numericStat('stat-falls')).toBe(falls + 1);
       expect(await numericStat('stat-flags')).toBe(flags);
       await expect(page.locator('#stat-best')).toHaveText(best);
-      await close();
+      await navigate('game');
     });
     await step('03-flag', async () => {
-      await open('flag');
       const mapFlag = page.locator('#route .flag-icon');
       const save = page.locator('#save-flag');
+      await navigate('profile');
       const current = Number(await page.locator('input[name="flag-style"]:checked').inputValue());
       const style = (current + 1) % 6;
       const radio = page.locator(`input[name="flag-style"][value="${style}"]`);
@@ -354,10 +351,10 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       submissions.confirmed++;
       await expect(mapFlag).toBeVisible();
       await expect(mapFlag.locator('path').first()).toHaveAttribute('fill', fill!);
-      await open('flag');
+      await navigate('profile');
       await expect(radio).toBeChecked();
       await expect(save).toBeDisabled();
-      await close();
+      await navigate('game');
     });
     await step('04-rejected', async () => {
       const before = submissions.attempted;

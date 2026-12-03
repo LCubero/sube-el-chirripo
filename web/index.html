@@ -38,9 +38,9 @@
 <button type="button" class="icon-action" data-destination="home" data-label="navHome" aria-current="page"><svg aria-hidden="true"><use href="#i-mountain"/></svg><span data-msg="navHome"></span></button>
 <button type="button" class="icon-action" data-destination="game" data-label="navGame"><svg aria-hidden="true"><use href="#i-tent"/></svg><span data-msg="navGame"></span></button>
 <button type="button" class="icon-action" data-destination="cards" data-label="navCards"><svg aria-hidden="true"><use href="#i-cards"/></svg><span data-msg="navCards"></span></button>
-<button type="button" class="icon-action" data-destination="ranking" data-label="navRanking" data-open="ranking" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span data-msg="navRanking"></span></button>
-<button type="button" class="icon-action" data-destination="profile" data-label="navProfile" data-open="statistics" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="navProfile"></span></button>
-<button type="button" class="icon-action" data-destination="guide" data-label="navGuide" data-open="help" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-info"/></svg><span data-msg="navGuide"></span></button>
+<button type="button" class="icon-action" data-destination="ranking" data-label="navRanking"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span data-msg="navRanking"></span></button>
+<button type="button" class="icon-action" data-destination="profile" data-label="navProfile"><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="navProfile"></span></button>
+<button type="button" class="icon-action" data-destination="guide" data-label="navGuide"><svg aria-hidden="true"><use href="#i-info"/></svg><span data-msg="navGuide"></span></button>
 </nav>
 <div class="session">
 <button type="button" class="icon-action" id="abandon" data-open="abandon" data-label="abandon" aria-haspopup="dialog" disabled><svg aria-hidden="true"><use href="#i-external"/></svg></button>
@@ -59,7 +59,7 @@
 <div class="intro-links">
 <button id="intro-connect" class="connect" type="button" data-msg="connect"></button>
 <button id="intro-play" class="connect" type="button" data-msg="heroPlay" hidden></button>
-<button type="button" data-open="help" aria-haspopup="dialog" data-msg="rules"></button>
+<button type="button" data-destination="guide" data-msg="rules"></button>
 </div>
 <p id="intro-status" role="status"></p>
 <a id="install" href="https://varialwallet.com/" target="_blank" rel="noopener noreferrer" data-msg="introInstall" hidden></a>
@@ -67,10 +67,10 @@
 </div>
 <div class="intro-tiles">
 <button type="button" class="icon-action" data-destination="cards"><svg aria-hidden="true"><use href="#i-cards"/></svg><span><strong data-msg="tileCards"></strong><small data-msg="tileCardsDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-<button type="button" class="icon-action" data-open="statistics" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-flag"/></svg><span><strong data-msg="tileProfile"></strong><small data-msg="tileProfileDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-<button type="button" class="icon-action" data-open="ranking" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span><strong data-msg="navRanking"></strong><small data-msg="tileRankingDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+<button type="button" class="icon-action" data-destination="profile"><svg aria-hidden="true"><use href="#i-flag"/></svg><span><strong data-msg="tileProfile"></strong><small data-msg="tileProfileDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+<button type="button" class="icon-action" data-destination="ranking"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span><strong data-msg="navRanking"></strong><small data-msg="tileRankingDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
 </div>
-<div class="intro-wallet"><p class="intro-tag" data-msg="introWhy"></p><p data-msg="introTestnet"></p><button type="button" data-open="ranking" aria-haspopup="dialog" data-msg="introRanking"></button></div>
+<div class="intro-wallet"><p class="intro-tag" data-msg="introWhy"></p><p data-msg="introTestnet"></p><button type="button" data-destination="ranking" data-msg="introRanking"></button></div>
 <section class="intro-carousel" id="intro-carousel" data-label="rules">
 <div class="intro-illustration">
 <svg aria-hidden="true" viewBox="0 0 320 160" preserveAspectRatio="none">
@@ -96,7 +96,7 @@
 </section>
 </section>
 <section id="catalogue" class="catalogue" aria-labelledby="catalogue-title" hidden>
-<header><h2 id="catalogue-title" data-msg="catalogueTitle"></h2><p data-msg="catalogueHint"></p></header>
+<header><h2 id="catalogue-title" tabindex="-1" data-msg="catalogueTitle"></h2><p data-msg="catalogueHint"></p></header>
 <div class="catalogue-filters" role="group" data-label="cardFilter">
 <button type="button" data-filter="all" data-msg="filterAll" aria-pressed="true"></button>
 <button type="button" data-filter="trails" data-msg="filterTrails" aria-pressed="false"></button>
@@ -142,7 +142,7 @@
 <button id="detail-card" class="card-info" type="button" data-open="card" aria-haspopup="dialog" disabled><span aria-hidden="true">ⓘ</span> <span data-msg="detailCard"></span></button>
 </div>
 </section>
-</main>
+
 <template id="card-templates">
 <button class="trail" data-card="0" disabled><span class="trail-art" aria-hidden="true"></span><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
 <button class="trail" data-card="1" disabled><span class="trail-art" aria-hidden="true"></span><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
@@ -159,24 +159,47 @@
 </dialog>
 <dialog id="panel-abandon" aria-labelledby="title-abandon"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-external"/></svg><h2 id="title-abandon" data-msg="abandon"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><p data-msg="abandonExplain"></p><button type="button" id="confirm-abandon" data-msg="abandon"></button></div></dialog>
 <dialog id="panel-summit" aria-labelledby="title-summit"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-trophy"/></svg><h2 id="title-summit" data-msg="summitTitle"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><div id="summit-flag" class="summit-flag" aria-hidden="true"></div><p id="summit-sighting" class="sighting" hidden></p><p id="new-record" class="sighting" data-msg="newRecord" hidden></p><dl class="player-stats"><div><dt data-msg="climbTurns"></dt><dd id="summit-turns"></dd></div><div><dt data-msg="best"></dt><dd id="summit-best"></dd></div><div><dt data-msg="flagCount"></dt><dd id="summit-flag-number"></dd></div><div><dt data-msg="climbBirds"></dt><dd id="summit-birds"></dd></div><div><dt data-msg="climbShinies"></dt><dd id="summit-shinies"></dd></div></dl><p id="unknown-sightings" class="note" data-msg="sightingsUnknown" hidden></p><div class="summit-actions"><button type="button" class="connect" id="next-climb" data-msg="nextClimb"></button><button type="button" id="summit-ranking" data-msg="introRanking"></button></div></div></dialog>
-<dialog id="panel-ranking" aria-labelledby="title-ranking"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-trophy"/></svg><h2 id="title-ranking" data-msg="board"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><section class="leaderboard" aria-labelledby="title-ranking">
-<p data-msg="boardRule"></p><p><span data-msg="total"></span>: <strong id="total"></strong></p><p id="board-state"></p>
+<section id="panel-ranking" class="expedition-screen" aria-labelledby="title-ranking" hidden>
+<header class="expedition-heading"><svg aria-hidden="true"><use href="#i-trophy"/></svg><div><h2 id="title-ranking" tabindex="-1" data-msg="boardTop"></h2><p data-msg="boardRule"></p></div></header>
+<button id="ranking-back" type="button" data-msg="back" hidden></button>
+<div class="expedition-layout">
+<aside class="expedition-plate champion" id="champion" hidden><img data-expedition-art="laurel" alt=""><p class="eyebrow" data-msg="champion"></p><h3 id="champion-name"></h3><p id="champion-address"></p><p id="champion-score"></p></aside>
+<div class="leaderboard"><p><span data-msg="total"></span>: <strong id="total"></strong></p><p id="board-state" role="status"></p>
 <table id="board-table" aria-labelledby="title-ranking" hidden><thead><tr><th scope="col" data-msg="rank"></th><th scope="col" data-msg="climber"></th><th scope="col" data-msg="bestTurns"></th><th scope="col" data-msg="flagCount"></th><th scope="col" data-msg="quetzals"></th></tr></thead><tbody id="board-rows"></tbody></table>
-</section>
-</div></dialog>
-<dialog id="panel-statistics" aria-labelledby="title-statistics"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-chart"/></svg><h2 id="title-statistics" data-msg="myStats"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><dl class="player-stats"><div><dt data-msg="summits"></dt><dd id="stat-flags"></dd></div><div><dt data-msg="statBest"></dt><dd id="stat-best"></dd></div><div><dt data-msg="turnsTotal"></dt><dd id="stat-turns_total"></dd></div><div><dt data-msg="slides"></dt><dd id="stat-landslides"></dd></div><div><dt data-msg="rests"></dt><dd id="stat-rests"></dd></div><div><dt data-msg="falls"></dt><dd id="stat-falls"></dd></div><div><dt data-msg="statBirds"></dt><dd id="stat-quetzals"></dd></div><div><dt data-msg="shinies"></dt><dd id="stat-shinies"></dd></div><div><dt data-msg="guides"></dt><dd id="stat-guides"></dd></div><div><dt data-msg="erases"></dt><dd id="stat-erases"></dd></div><div><dt data-msg="boots"></dt><dd id="stat-boots"></dd></div><div><dt data-msg="average"></dt><dd id="stat-average"></dd></div></dl><p class="note" data-msg="averageNote"></p><button type="button" data-open="flag" aria-haspopup="dialog" data-msg="picker"></button></div></dialog>
-<dialog id="panel-flag" aria-labelledby="title-flag"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-flag"/></svg><h2 id="title-flag" data-msg="picker"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><fieldset class="picker" id="picker" disabled><legend data-msg="picker"></legend><div id="flag-options" class="flag-options"></div><button type="button" class="icon-action" id="save-flag"><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="saveFlag"></span></button></fieldset></div></dialog>
+</div></div></section>
+<section id="panel-statistics" class="expedition-screen" aria-labelledby="title-statistics" hidden>
+<header class="expedition-heading"><svg aria-hidden="true"><use href="#i-flag"/></svg><div><h2 id="title-statistics" tabindex="-1" data-msg="expedition"></h2><p data-msg="expeditionDetail"></p></div></header>
+<div class="expedition-layout"><div class="expedition-plate passport"><img data-expedition-art="avatar" alt=""><form id="nick-form" class="nick-form"><div class="preference-copy"><label for="nick" data-msg="nick"></label><p data-msg="nickHelp"></p></div><div class="nick-fields"><input id="nick" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nick-hint" disabled><button id="save-nick" type="submit" data-msg="saveNick" disabled></button></div><p class="note" id="nick-hint" aria-live="polite"></p></form></div>
+<div class="expedition-stack"><div class="expedition-plate"><dl class="player-stats"><div><dt data-msg="summits"></dt><dd id="stat-flags"></dd></div><div><dt data-msg="statBest"></dt><dd id="stat-best"></dd></div><div><dt data-msg="turnsTotal"></dt><dd id="stat-turns_total"></dd></div><div><dt data-msg="slides"></dt><dd id="stat-landslides"></dd></div><div><dt data-msg="rests"></dt><dd id="stat-rests"></dd></div><div><dt data-msg="falls"></dt><dd id="stat-falls"></dd></div><div><dt data-msg="statBirds"></dt><dd id="stat-quetzals"></dd></div><div><dt data-msg="shinies"></dt><dd id="stat-shinies"></dd></div><div><dt data-msg="guides"></dt><dd id="stat-guides"></dd></div><div><dt data-msg="erases"></dt><dd id="stat-erases"></dd></div><div><dt data-msg="boots"></dt><dd id="stat-boots"></dd></div><div><dt data-msg="average"></dt><dd id="stat-average"></dd></div></dl><p class="note" data-msg="averageNote"></p></div>
+<div class="expedition-plate"><fieldset class="picker" id="picker" disabled><legend data-msg="yourFlag"></legend><div id="flag-options" class="flag-options"></div><button type="button" class="icon-action" id="save-flag"><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="saveFlag"></span></button></fieldset></div></div></div></section>
 <dialog id="panel-options" aria-labelledby="title-options"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-gear"/></svg><h2 id="title-options" data-msg="options"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><div class="preferences">
 <div class="preference-row "><svg class="panel-icon" aria-hidden="true"><use href="#i-sun"/></svg><div class="preference-copy"><strong data-msg="theme"></strong><p data-msg="themeHelp"></p></div><div class="preference-choices" role="group" data-label="theme"><button type="button" id="theme-dark" aria-pressed="false" data-msg="themeDark"></button><button type="button" id="theme-light" aria-pressed="false" data-msg="themeLight"></button></div></div>
 <div class="preference-row "><svg class="panel-icon" aria-hidden="true"><use href="#i-info"/></svg><div class="preference-copy"><strong data-msg="language"></strong><p data-msg="languageHelp"></p></div><div class="preference-choices" role="group" data-label="language"><button type="button" id="lang-es" aria-pressed="false" lang="es" aria-label="Español">ES</button><button type="button" id="lang-en" aria-pressed="false" lang="en" aria-label="English">EN</button></div></div>
 <div class="preference-row "><svg class="panel-icon" aria-hidden="true"><use href="#i-speaker"/></svg><div class="preference-copy"><strong data-msg="sound"></strong><p data-msg="soundHelp"></p></div><button type="button" id="sound" data-label="sound" aria-pressed="false"></button></div>
 <div class="preference-row "><svg class="panel-icon" aria-hidden="true"><use href="#i-refresh"/></svg><div class="preference-copy"><strong data-msg="motion"></strong><p id="motion-help" data-msg="motionHelp"></p></div><button type="button" id="motion" data-label="motion" aria-pressed="false"></button></div>
 <div class="preference-row position-row"><svg class="panel-icon" aria-hidden="true"><use href="#i-chart"/></svg><div class="preference-copy"><strong data-msg="panelPosition"></strong><p data-msg="panelPositionHelp"></p></div><div class="preference-choices" role="group" data-label="panelPosition"><button type="button" id="panel-top" aria-pressed="false" data-msg="panelTop"></button><button type="button" id="panel-left" aria-pressed="false" data-msg="panelLeft"></button></div></div>
-<form id="nick-form" class="preference-row nick-form"><svg class="panel-icon" aria-hidden="true"><use href="#i-wallet"/></svg><div class="preference-copy"><label for="nick" data-msg="nick"></label><p data-msg="nickHelp"></p></div><div class="nick-fields"><input id="nick" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nick-hint" disabled><button id="save-nick" type="submit" data-msg="saveNick" disabled></button></div><p class="note" id="nick-hint" aria-live="polite"></p></form>
+
 </div><footer class="footer"><span class="note" data-msg="footer"></span><span><span data-msg="contract"></span> <a class="contract icon-action" id="contract" target="_blank" rel="noopener noreferrer"><span id="contract-label"></span><svg aria-hidden="true"><use href="#i-external"/></svg></a></span></footer>
 </div></dialog>
-<dialog id="panel-help" aria-labelledby="title-help"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-info"/></svg><h2 id="title-help" data-msg="rules"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><p data-msg="goal"></p><table><thead><tr><th scope="col" data-msg="trail"></th><th scope="col" data-msg="gain"></th><th scope="col" data-msg="risk"></th><th scope="col" data-msg="effect"></th></tr></thead><tbody id="rule-rows"></tbody></table><p data-msg="expiry"></p><p data-msg="recordRule"></p><p data-msg="boardRule"></p><p data-msg="flagRule"></p><p data-msg="quetzalRule"></p><p class="note" data-msg="random"></p><p data-msg="handRules"></p><p data-msg="bonusRules"></p><p data-msg="abandonExplain"></p>
-</div></dialog>
+<section id="panel-help" class="expedition-screen" aria-labelledby="title-help" hidden>
+<header class="expedition-heading"><svg aria-hidden="true"><use href="#i-info"/></svg><div><h2 id="title-help" tabindex="-1" data-msg="guideTitle"></h2><p data-msg="goal"></p></div></header>
+<div class="expedition-lessons">
+<article class="expedition-plate"><img data-expedition-art="dice" alt=""><h3 data-msg="trailLesson"></h3><p data-msg="trailLessonCopy"></p></article>
+<article class="expedition-plate"><img data-expedition-art="rocks" alt=""><h3 data-msg="riskLesson"></h3><p data-msg="riskLessonCopy"></p></article>
+<article class="expedition-plate"><img data-expedition-art="feathers" alt=""><h3 data-msg="bonusLesson"></h3><p data-msg="bonusLessonCopy"></p></article>
+</div>
+<div class="expedition-plate guide-notes"><p data-msg="expiry"></p><p data-msg="eraseNote"></p></div>
+<div class="guide-actions"><button type="button" data-destination="cards" data-msg="viewCards"></button><button class="connect" type="button" data-destination="game" data-msg="goToGame"></button></div>
+<details class="expedition-plate full-rules"><summary data-msg="fullRules"></summary>
+<p data-msg="goal"></p><table><thead><tr><th scope="col" data-msg="trail"></th><th scope="col" data-msg="gain"></th><th scope="col" data-msg="risk"></th><th scope="col" data-msg="effect"></th></tr></thead><tbody id="rule-rows"></tbody></table><p data-msg="expiry"></p><p data-msg="recordRule"></p><p data-msg="boardRule"></p><p data-msg="flagRule"></p><p data-msg="quetzalRule"></p><p class="note" data-msg="random"></p><p data-msg="handRules"></p><p data-msg="bonusRules"></p><p data-msg="abandonExplain"></p>
+</details>
+<article class="expedition-plate real-chirripo"><img data-expedition-art="hiker" alt=""><h3 data-msg="realChirripo"></h3>
+<ul><li data-msg="chirripoFact1"></li><li data-msg="chirripoFact2"></li><li data-msg="chirripoFact3"></li><li data-msg="chirripoFact4"></li><li data-msg="chirripoFact5"></li></ul>
+<div class="source-links"><strong data-msg="sources"></strong>
+<a href="https://jameskaiser.com/costa-rica-guide/hiking-chirripo/" target="_blank" rel="noopener noreferrer">James Kaiser</a>
+<a href="https://es.wikipedia.org/wiki/Parque_nacional_Chirrip%C3%B3" target="_blank" rel="noopener noreferrer">Wikipedia</a></div>
+</article></section>
+</main>
 <dialog id="panel-wallet" aria-labelledby="title-wallet"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-wallet"/></svg><h2 id="title-wallet" data-msg="wallet"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><span class="network" data-msg="network"></span><div class="wallet" id="wallet"><button class="connect icon-action" id="connect"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span class="connect-full"></span><span class="connect-short"></span></button><span class="address" id="address" hidden></span><button id="refresh" hidden data-msg="refresh"></button></div></div></dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>

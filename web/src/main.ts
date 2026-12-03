@@ -13,6 +13,7 @@ import type { Message } from './i18n.ts';
 import { setupIntroCarousel } from './intro.ts';
 import { artUrl } from './assets.ts';
 import { initialScreen, navigate, type Destination } from './screens.ts';
+import { rankingView } from './ranking.ts';
 import { renderMountain } from './mountain.ts';
 import { setupMilestonePanel } from './milestone-panel.ts';
 import { animateMarker, animateLandslide, animateSummit, animateQuetzal, showDie } from './effects.ts';
@@ -45,20 +46,40 @@ setupIntroCarousel(el('intro-carousel'));
 intro.style.setProperty('--hero-art', `url("${artUrl('hero')}")`);
 const introPlay = el<HTMLButtonElement>('intro-play');
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('.menu [data-destination]')];
+const screens = { home: 'intro', cards: 'catalogue', ranking: 'panel-ranking', profile: 'panel-statistics', guide: 'panel-help' } as const;
 let screen = initialScreen;
+let rankingOrigin: HTMLElement | undefined;
 
 function showScreen(destination: Destination) {
   screen = navigate(screen, destination);
-  intro.hidden = screen !== 'home';
-  el('catalogue').hidden = screen !== 'cards';
+  for (const [key, id] of Object.entries(screens)) el(id).hidden = screen !== key;
   game.classList.toggle('show-intro', screen !== 'game');
+  el('ranking-back').hidden = !rankingOrigin;
   for (const tab of tabs) {
     if (tab.dataset.destination === screen) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
 }
-for (const tab of tabs) tab.addEventListener('click', () => showScreen(tab.dataset.destination as Destination));
-intro.querySelector('[data-destination=cards]')!.addEventListener('click', () => showScreen('cards'));
+for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-destination]')) {
+  button.addEventListener('click', () => {
+    const destination = button.dataset.destination as Destination;
+    rankingOrigin = destination === 'ranking' && intro.contains(button) ? button : undefined;
+    showScreen(destination);
+    if (destination === 'game') el('game-title').focus();
+    else if (destination !== 'home' && !tabs.includes(button)) {
+      el(screens[destination]).querySelector<HTMLElement>('h2')?.focus();
+    }
+  });
+}
+el('ranking-back').addEventListener('click', () => {
+  const origin = rankingOrigin;
+  rankingOrigin = undefined;
+  showScreen('home');
+  origin?.focus();
+});
+for (const img of document.querySelectorAll<HTMLImageElement>('[data-expedition-art]')) {
+  img.src = artUrl(img.dataset.expeditionArt as Parameters<typeof artUrl>[0]);
+}
 introPlay.addEventListener('click', () => { showScreen('game'); el('game-title').focus(); });
 showScreen(screen);
 const refresh = el<HTMLButtonElement>('refresh');
@@ -427,11 +448,18 @@ async function busy(action: () => Promise<void>) {
 }
 
 function showBoard() {
-  const rows = board?.rows ?? [];
-  el('board-state').hidden = rows.length > 0;
-  el('board-state').textContent = t(board ? 'boardEmpty' : boardFailed ? 'boardFailed' : 'boardLoading');
+  const { rows, status, champion } = rankingView(board?.rows, boardFailed);
+  el('board-state').hidden = !status;
+  el('board-state').textContent = status ? t(status) : '';
   el('board-table').hidden = !rows.length;
-  el('board-rows').replaceChildren(...rows.slice(0, 10).map((entry, index) => {
+  el('champion').hidden = !champion;
+  if (champion) {
+    const address = shorten(champion.player);
+    el('champion-name').textContent = champion.nick || address;
+    el('champion-address').textContent = champion.nick ? address : '';
+    el('champion-score').textContent = t('championScore', champion.best, champion.flags);
+  }
+  el('board-rows').replaceChildren(...rows.map((entry, index) => {
     const row = document.createElement('tr');
     row.insertCell().textContent = String(index + 1);
     const climber = row.insertCell();
@@ -787,14 +815,16 @@ el('next-climb').addEventListener('click', () => {
 });
 el('summit-ranking').addEventListener('click', () => {
   summitPanel.close();
-  handDock.focus();
-  el<HTMLDialogElement>('panel-ranking').showModal();
+  rankingOrigin = undefined;
+  showScreen('ranking');
+  el('title-ranking').focus();
 });
 
 saveFlag.addEventListener('click', () => {
   const style = flagDraft;
   if (style !== undefined) {
-    el<HTMLDialogElement>('panel-flag').close();
+    showScreen('game');
+    el('game-title').focus();
     void runAction(player => ({ method: 'set_flag', player, style }));
   }
 });
@@ -822,7 +852,8 @@ el('nick-form').addEventListener('submit', event => {
     nickInput.focus();
     return;
   }
-  el<HTMLDialogElement>('panel-options').close();
+  showScreen('game');
+  el('game-title').focus();
   void runAction(player => ({ method: 'set_nick', player, nick }));
 });
 

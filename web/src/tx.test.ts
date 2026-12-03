@@ -32,6 +32,7 @@ describe('Varial deadlines', () => {
 describe('write controls', () => {
   // Only the DOM operations main.ts uses; wallet and RPC are mocked below.
   class Node {
+    hidden = false;
     disabled = false;
     textContent = '';
     value = '';
@@ -223,20 +224,20 @@ describe('write controls', () => {
 
   it('submits one nickname write only after ASCII validation', () =>
     withWriteControls(async ({ node, player, act, flush }) => {
-      const options = node('panel-options');
-      options.showModal();
+      const profile = node('panel-statistics');
+      profile.hidden = false;
       node('nick').value = 'Inválido';
       node('nick-form').fire('submit');
       await flush();
       expect(act).not.toHaveBeenCalled();
       expect(node('nick-hint').textContent).toContain('ASCII');
-      expect(options.open).toBe(true);
+      expect(profile.hidden).toBe(false);
       node('nick').value = '  Pura Vida_5  ';
       node('nick-form').fire('submit');
       await flush();
       expect(act).toHaveBeenCalledExactlyOnceWith({ method: 'set_nick', player, nick: 'Pura Vida_5' }, expect.any(Function));
       expect(node('banner-title').textContent).toBe('Apodo guardado.');
-      expect(options.open).toBe(false);
+      expect(profile.hidden).toBe(true);
     }));
 
   it('uses the same camp for the HUD and mountain, including after a summit reset', () =>

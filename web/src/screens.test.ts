@@ -10,11 +10,11 @@ describe('screen navigation', () => {
     expect(navigate('cards', 'home')).toBe('home');
   });
 
-  it('keeps the current screen behind a temporary panel', () => {
-    for (const panel of ['ranking', 'profile', 'guide'] as const) {
-      expect(navigate('game', panel)).toBe('game');
-      expect(navigate('home', panel)).toBe('home');
-      expect(navigate('cards', panel)).toBe('cards');
+  it('makes Ranking, Perfil and Guía destinations from every existing screen', () => {
+    for (const destination of ['ranking', 'profile', 'guide'] as const) {
+      expect(navigate('game', destination)).toBe(destination);
+      expect(navigate('home', destination)).toBe(destination);
+      expect(navigate('cards', destination)).toBe(destination);
     }
   });
 });

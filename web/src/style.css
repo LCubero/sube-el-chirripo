@@ -496,6 +496,70 @@ button.trail > span:not(.trail-art) { display: grid; grid-template-rows: auto mi
 #card-values { padding-inline-start: 20px; }
 @media (max-width: 680px) { .catalogue-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (forced-colors: active) { :is(button.trail, .shelf-card) { border-color: ButtonText; } }
+.expedition-screen { min-width: 0; padding: clamp(12px, 3vw, 32px); color: var(--paint-text);
+  background: var(--paint-plate); border-radius: var(--paint-frame-radius); }
+.expedition-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 16px;
+  padding-bottom: 12px; border-bottom: 1px solid var(--paint-edge); }
+.expedition-heading svg { flex: none; width: 44px; height: 44px; padding: 10px;
+  color: var(--paint-gold); border: 1px solid var(--paint-edge); border-radius: 50%; }
+.expedition-heading h2 { margin: 0; color: var(--paint-gold);
+  font: 700 clamp(25px, 4vw, 44px)/1.12 var(--paint-display-font); }
+.expedition-heading p { margin: 8px 0 0; }
+.expedition-layout,.expedition-stack,.expedition-lessons { display: grid; gap: 16px; min-width: 0; }
+.expedition-layout { align-items: start; }
+.expedition-plate,.expedition-screen .leaderboard { min-width: 0; margin: 0; padding: 12px;
+  background: var(--paint-text-plate); color: var(--paint-text); border: 1px solid var(--paint-edge);
+  border-radius: var(--paint-plate-radius); box-shadow: var(--paint-plate-shadow); }
+.expedition-plate h3 { margin: 0; color: var(--paint-gold); font: 700 22px var(--paint-display-font); }
+.expedition-plate p:last-child { margin-bottom: 0; }
+.expedition-plate img { display: block; object-fit: contain; margin-inline: auto; }
+.champion { text-align: center; }
+.champion img { width: 80px; height: 72px; }
+#champion-address { margin: 4px 0 0; }
+#champion-address:empty { display: none; }
+#ranking-back { margin-bottom: 16px; }
+.expedition-screen .leaderboard table { border-collapse: separate; border-spacing: 0 4px; }
+.expedition-screen .leaderboard tbody tr { background: var(--paint-plate); }
+.expedition-screen .leaderboard td:first-child { border-start-start-radius: 8px; border-end-start-radius: 8px; }
+.expedition-screen .leaderboard td:last-child { border-start-end-radius: 8px; border-end-end-radius: 8px; }
+.expedition-screen .leaderboard th:first-child { width: 14%; }
+.expedition-screen .leaderboard th:nth-child(2) { width: 34%; }
+.leaderboard tr:first-child td { border-bottom-color: var(--paint-gold); }
+.leaderboard .current-player td { border-bottom-color: var(--paint-aqua); }
+.leader-nick { display: block; font-family: var(--paint-display-font); }
+.passport img { width: 92px; height: 92px; margin-bottom: 12px;
+  border: 2px solid var(--paint-gold); border-radius: 50%; }
+.passport .nick-form { display: grid; gap: 8px; }
+.passport .nick-fields,.passport #nick-hint { grid-column: 1; }
+.expedition-plate .picker { color: inherit; margin: 0; }
+.expedition-plate .picker legend { color: var(--paint-gold); font: 700 22px var(--paint-display-font); }
+.expedition-plate .flag-options label { min-height: 44px; }
+.expedition-lessons img { width: 100%; height: 86px; margin-bottom: 8px; }
+.guide-notes,.guide-actions,.full-rules,.real-chirripo { margin-top: 16px; }
+.guide-notes p:first-child { margin-top: 0; }
+.guide-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: end; }
+.full-rules summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
+.full-rules table { width: 100%; margin-block: 8px; border-collapse: collapse; table-layout: fixed; overflow-wrap: anywhere; }
+.full-rules :is(th, td) { padding: 6px 4px; border-bottom: 1px solid var(--paint-edge); text-align: start; }
+.full-rules p + p,.guide-notes p + p { margin-top: 8px; }
+.real-chirripo img { float: inline-end; width: 72px; height: 72px; margin-inline-start: 8px; }
+.real-chirripo ul { padding-inline-start: 18px; }
+.source-links { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.source-links a { display: inline-flex; min-height: 44px; align-items: center; color: var(--paint-aqua); }
+@media (width >= 768px) {
+  .expedition-layout { grid-template-columns: minmax(200px, 1fr) minmax(0, 2.5fr); }
+  .expedition-layout:has(> .champion[hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .expedition-lessons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (width < 500px) {
+  .expedition-screen .leaderboard { padding: 6px; }
+  .expedition-screen .leaderboard th { font-size: 12px; }
+  .expedition-screen .leaderboard th:last-child { width: 20%; }
+  .expedition-heading svg { width: 36px; height: 36px; padding: 8px; }
+  .passport .nick-fields { grid-template-columns: minmax(0, 1fr); }
+  .expedition-lessons img { float: inline-end; width: 70px; height: 54px; margin-inline-start: 8px; }
+}
+
 .bonus svg { color: var(--paint-gold); }
 .banner .sighting:not([hidden]) { justify-content: center; }
 .sighting.shiny,.shiny-bird { color: var(--ocre-rotulo); }
