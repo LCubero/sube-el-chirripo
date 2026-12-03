@@ -52,18 +52,23 @@ pub fn live_climb(env: &Env, player: &Address) -> (Climb, bool) {
     let key = DataKey::Climb(player.clone());
     match env.storage().temporary().get::<_, Climb>(&key) {
         Some(climb) if env.ledger().sequence() <= climb.expires_ledger => (climb, false),
-        stored => (
-            Climb {
-                camp: 0,
-                expires_ledger: 0,
-                turns: 0,
-                hand: opening_hand(env, player, self::player(env, player).flags),
-                guide: false,
-                boots: 0,
-                erased: false,
-            },
-            stored.is_some(),
-        ),
+        stored => {
+            let stats = self::player(env, player);
+            (
+                Climb {
+                    camp: 0,
+                    expires_ledger: 0,
+                    turns: 0,
+                    // Expiry replaces the hand before the next play.
+                    plays: stats.plays + u64::from(stored.is_some()),
+                    hand: opening_hand(env, player, stats.flags),
+                    guide: false,
+                    boots: 0,
+                    erased: false,
+                },
+                stored.is_some(),
+            )
+        }
     }
 }
 

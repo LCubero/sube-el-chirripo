@@ -36,14 +36,18 @@ pub struct SubeElChirripo;
 
 #[contractimpl]
 impl SubeElChirripo {
-    /// Plays one card from the current hand.
-    pub fn play(env: Env, player: Address, card: u32) -> Result<Turn, Error> {
+    /// Plays one card from the current hand at the expected play revision.
+    pub fn play(env: Env, player: Address, card: u32, expected: u64) -> Result<Turn, Error> {
         player.require_auth();
         if card > BOOTS {
             return Err(Error::InvalidTrail);
         }
 
+        let mut stats = storage::player(&env, &player);
         let (mut climb, fell) = storage::live_climb(&env, &player);
+        if expected != climb.plays {
+            return Err(Error::StaleTurn);
+        }
         if !contains(climb.hand, card) {
             return Err(Error::CardNotInHand);
         }
@@ -59,6 +63,7 @@ impl SubeElChirripo {
         let mut roll = 0;
         let mut landslide = false;
         let mut quetzal = false;
+        let mut shiny = false;
         match card {
             GUIDE => climb.guide = true,
             ERASE => {
@@ -77,7 +82,10 @@ impl SubeElChirripo {
                     climb.camp = camp_before.saturating_sub(penalty);
                 } else {
                     climb.camp = (camp_before + gain + boot_gain).min(SUMMIT_CAMP);
-                    quetzal = env.prng().gen_range::<u64>(1..=20) == 1;
+                    // One draw preserves 1/20 sightings, with 1/200 of them shiny.
+                    let sighting = env.prng().gen_range::<u64>(1..=4_000);
+                    quetzal = sighting <= 200;
+                    shiny = sighting == 1;
                 }
             }
         }
@@ -95,10 +103,12 @@ impl SubeElChirripo {
         }
         .publish(&env);
 
-        let mut stats = storage::player(&env, &player);
+        stats.plays = climb.plays + 1;
+        climb.plays = stats.plays;
         let mut totals = storage::totals(&env);
         let mut rows = storage::leaderboard(&env);
         stats.quetzals += u32::from(quetzal);
+        stats.shinies += u32::from(shiny);
         stats.turns_total += u64::from(costs_turn);
         stats.guides += u64::from(card == GUIDE);
         stats.erases += u64::from(card == ERASE);
@@ -178,8 +188,24 @@ impl SubeElChirripo {
             flags: stats.flags,
             best: stats.best,
             quetzal,
+            shiny,
             quetzals: stats.quetzals,
         })
+    }
+
+    /// Ends a live climb without changing the opening hand or record.
+    pub fn abandon(env: Env, player: Address) {
+        player.require_auth();
+        if storage::live_climb(&env, &player).0.expires_ledger == 0 {
+            return;
+        }
+        storage::clear_climb(&env, &player);
+        let mut stats = storage::player(&env, &player);
+        stats.falls += 1;
+        // Invalidate signatures for the hand being discarded.
+        stats.plays += 1;
+        storage::save_player(&env, &player, &stats);
+        storage::touch_instance(&env);
     }
 
     /// The player's current climb (camp 0 if none or expired).
@@ -189,7 +215,9 @@ impl SubeElChirripo {
 
     /// The player's record (all zeros if none).
     pub fn player(env: Env, player: Address) -> PlayerStats {
-        storage::player(&env, &player)
+        let mut stats = storage::player(&env, &player);
+        stats.plays = storage::live_climb(&env, &player).0.plays;
+        stats
     }
 
     /// The top ten summit records, ranked by best turns, flags and quetzals.

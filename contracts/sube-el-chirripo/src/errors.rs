@@ -10,4 +10,5 @@ pub enum Error {
     InvalidFlag = 2,
     CardNotInHand = 3,
     InvalidNick = 4,
+    StaleTurn = 5,
 }
