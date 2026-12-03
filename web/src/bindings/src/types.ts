@@ -14,6 +14,10 @@ export interface Turn {
   camp: number;
   camp_before: number;
   /**
+   * Trail card (0 through 2) or Acampar (3).
+   */
+  card: number;
+  /**
    * Last ledger where the climb stays valid (0 on a summit).
    */
   expires_ledger: number;
@@ -21,21 +25,22 @@ export interface Turn {
    * Flags the player has planted on the summit.
    */
   flags: number;
+  /**
+   * Next hand (the starting hand on a summit).
+   */
+  hand: [number, number];
   landslide: boolean;
   quetzal: boolean;
   quetzals: number;
+  rested: boolean;
   /**
-   * One six-sided die roll (1 through 6).
+   * One six-sided die roll (1 through 6), or 0 when resting.
    */
   roll: number;
   /**
    * True when this turn reached the summit.
    */
   summit: boolean;
-  /**
-   * Trail the player picked (0, 1 or 2).
-   */
-  trail: number;
   /**
    * Turns played on this climb, including this turn.
    */
@@ -54,8 +59,9 @@ export interface Climb {
    * Last ledger where this climb is still valid (the game rule, not the TTL).
    */
   expires_ledger: number;
+  hand: [number, number];
   /**
-   * Turns played on this climb, including landslides.
+   * Turns played on this climb, including landslides and rests.
    */
   turns: number;
 }
@@ -84,9 +90,13 @@ export interface LeaderRow {
  */
 export interface PlayerStats {
   best: number;
+  falls: bigint;
   flag_style: number;
   flags: number;
+  landslides: bigint;
   quetzals: number;
+  rests: bigint;
+  turns_total: bigint;
 }
 
 /**
@@ -94,13 +104,14 @@ export interface PlayerStats {
  */
 export const Error = {
   /**
-   * The trail must be 0, 1 or 2.
+   * The card id must be in 0..=3.
    */
   1 : { message: "InvalidTrail" },
   /**
    * The flag style must be in 0..6.
    */
-  2 : { message: "InvalidFlag" }
+  2 : { message: "InvalidFlag" },
+  3 : { message: "CardNotInHand" }
 }
 
 /**
@@ -134,7 +145,8 @@ export interface TurnPlayedEvent {
   name: "TurnPlayed";
   data: {
     player: string;
-    trail?: number;
+    card?: number;
+    rested?: boolean;
     roll?: number;
     landslide?: boolean;
     camp?: number;

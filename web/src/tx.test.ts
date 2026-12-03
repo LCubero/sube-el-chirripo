@@ -35,14 +35,16 @@ describe('write controls', () => {
     disabled = false;
     textContent = '';
     dataset: Record<string, string> = {};
-    classList = { add() {}, toggle() {} };
+    classList = { add() {}, remove() {}, toggle() {} };
+    children: Node[] = [];
+    close() {}
     handlers = new Map<string, () => void>();
     addEventListener(name: string, handler: () => void) { this.handlers.set(name, handler); }
     fire(name = 'click') { this.handlers.get(name)?.(); }
     querySelector() { return new Node(); }
     insertCell() { return new Node(); }
     append() {}
-    replaceChildren() {}
+    replaceChildren(...children: Node[]) { this.children = children; }
     setAttribute() {}
   }
 
@@ -75,10 +77,12 @@ describe('write controls', () => {
       return nodes.get(id)!;
     };
     const trail = new Node();
+    const cardButtons = [trail, new Node(), new Node(), new Node()];
+    Object.assign(node('card-templates'), { content: { querySelectorAll: () => cardButtons } });
     const radios: Node[] = [];
     const renderMountain = vi.fn();
     const player = Keypair.random().publicKey();
-    const stats = { camp: 0, flag_style: 1, turns: 0, best: 0, quetzals: 0, flags: 0, minutes: null };
+    const stats = { camp: 0, flag_style: 1, turns: 0, best: 0, quetzals: 0, flags: 0, minutes: null, hand: [0, 1], expires_ledger: 0, turns_total: 0n, rests: 0n, falls: 0n, landslides: 0n };
     const getStats = vi.fn().mockResolvedValue(stats);
     let stalledStats!: typeof import('./game.ts').getStats;
     const act = vi.fn().mockResolvedValue({ value: null });
@@ -92,13 +96,13 @@ describe('write controls', () => {
       querySelector: (selector: string) => node(selector.slice(1)),
       addEventListener() {},
       createElement: (tag: string) => { const element = new Node(); if (tag === 'input') radios.push(element); return element; },
-      querySelectorAll: (selector: string) => selector === '[data-trail]' ? [trail, new Node(), new Node()] : [],
+      querySelectorAll: () => [],
     });
     vi.doMock('./bindings/src/index.js', () => ({ Client: class extends Client {
       constructor(options: Client['options']) {
         super(options);
         // Let climb finish normally; only the real player simulation hits the stalled fetch.
-        this.climb = vi.fn().mockResolvedValue({ result: { camp: 0, expires_ledger: 0, turns: 0 } });
+        this.climb = vi.fn().mockResolvedValue({ result: { camp: 0, expires_ledger: 0, turns: 0, hand: [0, 1] } });
       }
     } }));
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
@@ -123,12 +127,51 @@ describe('write controls', () => {
     }));
     vi.doMock('./flags.ts', () => ({ flagNames: ['ochre', 'lagoon', 'mist'], flagIcon: () => new Node() }));
     vi.doMock('./mountain.ts', () => ({ renderMountain }));
-    return { node, trail, radios, player, stats, renderMountain, getStats, act, recoverAction, stalledFetch,
+    return { node, trail, cardButtons, radios, player, stats, renderMountain, getStats, act, recoverAction, stalledFetch,
       settleRecovery: (result: Status) => settleRecovery(result),
       readStalledStats: () => stalledStats(player),
       flush: () => vi.advanceTimersByTimeAsync(0),
     };
   }
+
+  it('mounts only dealt card buttons and refuses a click from an undealt button', () =>
+    withWriteControls(async ({ node, cardButtons, act, flush }) => {
+      expect(node('hand').children).toEqual([cardButtons[0], cardButtons[1], cardButtons[3]]);
+      cardButtons[2].disabled = false;
+      cardButtons[2].fire();
+      await flush();
+      expect(act).not.toHaveBeenCalled();
+    }));
+
+  it('updates the stats panel average and announces a locally expired climb once', () =>
+    withWriteControls(async ({ node, cardButtons, stats, getStats, act, flush }) => {
+      const active = { ...stats, camp: 3, flags: 3, turns: 4, turns_total: 29n, expires_ledger: 720, hand: [1, 2] };
+      getStats.mockResolvedValue(active);
+      node('refresh').fire();
+      await flush();
+      expect(node('stat-average').textContent).toBe('9,7');
+      expect(node('hand').children).toEqual([cardButtons[1], cardButtons[2], cardButtons[3]]);
+      const expired = { ...active, camp: 0, turns: 0, expires_ledger: 0, hand: [0, 1] };
+      getStats.mockResolvedValue(expired);
+      node('refresh').fire();
+      await flush();
+      expect(node('banner-detail').textContent).toContain('Te bajaste del cerro');
+      act.mockImplementationOnce(async (action, onStep) => {
+        expect(action).toEqual(expect.objectContaining({ method: 'play', card: 3 }));
+        onStep('signature');
+        expect(node('banner-title').textContent).toBe('Firma en Varial…');
+        getStats.mockResolvedValue({ ...expired, turns: 1, turns_total: 30n, rests: 1n, falls: 1n, expires_ledger: 1440, hand: [2, 1] });
+        return { value: { best: 0, camp_before: 0, camp: 0, card: 3, expires_ledger: 1440, flags: 3,
+          hand: [2, 1], landslide: false, quetzal: false, quetzals: 0, rested: true, roll: 0, summit: false, turns: 1 } };
+      });
+      cardButtons[3].fire();
+      await flush();
+      expect(node('banner-title').textContent).toBe('Campamento listo · Tiempo renovado');
+      expect(node('banner-detail').textContent).not.toContain('Te bajaste del cerro');
+      expect(node('stat-falls').textContent).toBe('1');
+      expect(node('stat-average').textContent).toBe('10');
+      expect(node('hand').children).toEqual([cardButtons[2], cardButtons[1], cardButtons[3]]);
+    }));
 
   it('keeps the confirmed flag and unlocks after wallet timeout and a stalled post-recovery player read', () =>
     withWriteControls(async ({ node, trail, radios, renderMountain, getStats, act, recoverAction, stalledFetch,
@@ -175,10 +218,11 @@ describe('write controls', () => {
       expect(node('tx-explorer')).toHaveProperty('href', 'https://stellar.expert/explorer/testnet/tx/test-hash');
       node('recheck').fire();
       await flush();
-      const turn = { best: 0, camp: 1, camp_before: 0, expires_ledger: 721, flags: 0,
-        landslide: false, quetzal: false, quetzals: 0, roll: 4, summit: false, trail: 0, turns: 1 };
+      const turn = { best: 0, camp: 1, camp_before: 0, card: 0, expires_ledger: 721, flags: 0,
+        hand: [0, 1], landslide: false, quetzal: false, quetzals: 0, rested: false, roll: 4, summit: false, turns: 1 };
       const returnValue = xdr.ScVal.scvMap(Object.entries(turn).map(([key, value]) => new xdr.ScMapEntry({
-        key: xdr.ScVal.scvSymbol(key), val: typeof value === 'boolean' ? xdr.ScVal.scvBool(value) : xdr.ScVal.scvU32(value),
+        key: xdr.ScVal.scvSymbol(key), val: Array.isArray(value) ? xdr.ScVal.scvVec(value.map(n => xdr.ScVal.scvU32(n)))
+          : typeof value === 'boolean' ? xdr.ScVal.scvBool(value) : xdr.ScVal.scvU32(value),
       })));
       expect(transactions.decodeReturn(new Client({ contractId, networkPassphrase, rpcUrl }), 'play', returnValue)).toEqual(turn);
       settleRecovery({ status: 'SUCCESS', returnValue });

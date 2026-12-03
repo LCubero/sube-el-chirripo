@@ -18,10 +18,10 @@ export function resourceMargin(budget: ResourceBudget): ResourceBudget {
 }
 
 export type TxStep = 'preparing' | 'signature' | 'sending' | 'confirming';
-export type TxAction = { method: 'play'; player: string; trail: number }
+export type TxAction = { method: 'play'; player: string; card: number }
   | { method: 'set_flag'; player: string; style: number };
 type TxIssue = 'unfunded' | 'restoreRequired' | 'simulationFailed' | 'resourceFailed'
-  | 'pending' | 'expired' | 'feeTooHigh' | 'invalidTrail' | 'invalidFlag' | 'unconfirmed';
+  | 'pending' | 'expired' | 'feeTooHigh' | 'invalidTrail' | 'invalidFlag' | 'cardNotInHand' | 'unconfirmed';
 export class TxError extends Error {
   constructor(readonly key: TxIssue, readonly code: string, readonly hash?: string) { super(code); }
 }
@@ -50,11 +50,13 @@ function classify(events: xdr.DiagnosticEvent[] | undefined, reason: string, fal
       const error = item.value;
       budgetError ||= error.type === 'sceBudget';
       if (error.type === 'sceContract') {
+        if (error.value === 3) return 'cardNotInHand';
         if (error.value === 1) return 'invalidTrail';
         if (error.value === 2) return 'invalidFlag';
       }
     }
   }
+  if (/Error\(Contract,\s*#3\)/.test(reason)) return 'cardNotInHand';
   if (/Error\(Contract,\s*#1\)/.test(reason)) return 'invalidTrail';
   if (/Error\(Contract,\s*#2\)/.test(reason)) return 'invalidFlag';
   if (/entryarchived/i.test(reason)) return 'restoreRequired';

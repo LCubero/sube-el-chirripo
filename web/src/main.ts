@@ -1,3 +1,4 @@
+import { averageTurns, dealtCards, describeTurn, isPlayable, startingHand } from './cards.ts';
 import './style.css';
 import type { Turn } from './bindings/src/index.js';
 import { contractId } from './config.ts';
@@ -20,6 +21,7 @@ let rolling = false;
 function showSoundPreference() {
   soundButton.setAttribute('aria-pressed', String(sound.enabled));
   soundButton.title = t(sound.enabled ? 'soundOff' : 'soundOn');
+  soundButton.setAttribute('aria-label', soundButton.title);
   el('sound-icon').setAttribute('href', sound.enabled ? '#i-speaker' : '#i-muted');
 }
 soundButton.addEventListener('click', () => { sound.toggle(); showSoundPreference(); });
@@ -31,7 +33,14 @@ const connect = el<HTMLButtonElement>('connect');
 const refresh = el<HTMLButtonElement>('refresh');
 const install = el<HTMLAnchorElement>('install');
 const friendbot = el<HTMLAnchorElement>('friendbot');
-const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-trail]')];
+const handDock = el('hand');
+const buttons = [...el<HTMLTemplateElement>('card-templates').content.querySelectorAll<HTMLButtonElement>('[data-card]')];
+let shownHand = '';
+let dealPending = false;
+let picked: number | undefined;
+let expiryNotice = false;
+let noticedExpiry = 0;
+let awaitingFallCount = false;
 const contract = el<HTMLAnchorElement>('contract');
 contract.href = 'https://stellar.expert/explorer/testnet/contract/' + contractId;
 el('contract-label').textContent = contractId.slice(0, 4) + '…' + contractId.slice(-4);
@@ -81,7 +90,11 @@ function updateCopy() {
   document.documentElement.dataset.theme = theme;
   document.title = t('title');
   for (const node of document.querySelectorAll<HTMLElement>('[data-msg]')) node.textContent = t(node.dataset.msg as Message);
-  for (const node of document.querySelectorAll<HTMLElement>('[data-label]')) node.setAttribute('aria-label', t(node.dataset.label as Message));
+  for (const node of document.querySelectorAll<HTMLElement>('[data-label]')) {
+    const label = t(node.dataset.label as Message);
+    node.setAttribute('aria-label', label);
+    if (node.dataset.open) node.title = label;
+  }
   const themeButton = el<HTMLButtonElement>('theme');
   themeButton.setAttribute('aria-pressed', String(theme === 'dark'));
   themeButton.setAttribute('aria-label', t('dark'));
@@ -89,39 +102,38 @@ function updateCopy() {
   el('theme-icon').setAttribute('href', theme === 'dark' ? '#i-sun' : '#i-moon');
   showSoundPreference();
   for (const lang of ['es', 'en'] as const) el('lang-' + lang).setAttribute('aria-pressed', String(locale === lang));
-  el('rule-rows').replaceChildren(...trails.map((trail, index) => {
-    const odds = t('odds', trail.denominator);
+  const rules = [...trails.map(trail => [t(trail.name), trail.gain, t('odds', trail.denominator), t(trail.descends ? 'downRule' : 'stay')]),
+    [t('restCard'), '+0', t('noRisk'), t('restEffect')]];
+  el('rule-rows').replaceChildren(...rules.map(([name, gain, odds, effect], index) => {
     const button = buttons[index];
-    const nameText = t(trail.name);
-    const caption = t('caption', trail.gain, odds);
-    const drop = trail.descends ? [t('down')] : [];
-    button.setAttribute('aria-label', [nameText, caption, ...drop].join(', '));
-    button.querySelector('.trail-name')!.textContent = nameText;
-    const parts = (values: string[]) => values.map(value => {
-      const part = document.createElement('span');
-      part.textContent = value;
-      return part;
-    });
-    button.querySelector('.trail-desktop')!.replaceChildren(...parts([drop.length ? `${caption},` : caption, ...drop]));
-    button.querySelector('.trail-mobile')!.replaceChildren(...parts([trail.gain, odds, ...drop]));
+    button.querySelector('.trail-name')!.textContent = name;
+    button.querySelector('.trail-mobile')!.replaceChildren(...[t(index === 0 ? 'oneLevel' : 'levels', gain), index === 3 ? odds : t('cardRisk', odds), effect].map(value => {
+      const span = document.createElement('span');
+      span.textContent = value;
+      return span;
+    }));
     const row = document.createElement('tr');
-    const name = document.createElement('th');
-    name.scope = 'row';
-    name.textContent = t(trail.name);
-    row.append(name);
-    for (const value of [trail.gain, odds, t(trail.descends ? 'downRule' : 'stay')]) row.insertCell().textContent = value;
+    const header = document.createElement('th');
+    header.scope = 'row';
+    header.textContent = name;
+    row.append(header);
+    for (const value of [gain, odds, effect]) row.insertCell().textContent = value;
     return row;
   }));
 }
 
-function describeTurn(turn: Turn) {
-  if (turn.summit) return t('roll', turn.roll, t('summit', turn.turns, turn.flags, turn.best));
-  const name = camps[turn.camp].name;
-  const gain = turn.camp - turn.camp_before;
-  const event = turn.landslide
-    ? (gain < 0 ? t('slideDown', name) : t('slideStay', t(trails[turn.trail].name), name))
-    : (gain === 1 ? t('climbOne', name) : t('climbMany', gain, name));
-  return t('roll', turn.roll, event);
+const currentHand = () => lastStats?.hand ?? startingHand;
+function renderHand() {
+  const ids = dealtCards(currentHand());
+  if (shownHand === ids.join() && !dealPending) return;
+  shownHand = ids.join();
+  handDock.replaceChildren(...ids.map(id => buttons[id]));
+  if (dealPending) {
+    handDock.classList.remove('deal');
+    void handDock.offsetWidth;
+    handDock.classList.add('deal');
+    dealPending = false;
+  }
 }
 
 function renderBanner() {
@@ -130,13 +142,15 @@ function renderBanner() {
     : message === 'wrongNetwork' || message === 'unconfirmed' || message === 'expired' || message === 'outcomeUnknown' || notices.includes('wrongNetwork') ? 'danger' : 'info';
   const icon = { info: 'info', danger: 'alert', safe: 'check', signing: 'clock', summit: 'flag' }[tone];
   el('banner').dataset.tone = tone;
-  showDie(die, outcome?.roll ?? (rolling ? 'rolling' : undefined));
-  document.getElementById('banner-icon')!.setAttribute('href', '#i-' + icon);
+  showDie(die, outcome?.roll || (rolling ? 'rolling' : undefined));
+  document.getElementById('banner-icon')!.setAttribute('href', '#i-' + (outcome?.rested || (picked === 3 && (message === 'sending' || message === 'confirming' || message === 'pending')) ? 'tent' : icon));
   const diagnostic = message === 'unconfirmed' && (issueCode === 'FOOTPRINT' || issueCode === 'RESOURCES');
   el('banner-title').textContent = outcome ? describeTurn(outcome) : t(message, issueCode ?? '') + (diagnostic ? ` (${issueCode})` : '');
+  el('banner').classList.toggle('rested', Boolean(outcome?.rested));
   el('sighting').hidden = !outcome?.quetzal;
   el('banner-detail').textContent = [
     ...(message === 'disconnected' ? [t('disabled')] : []),
+    ...(expiryNotice ? [t('fell')] : []),
     ...notices.map(key => t(key)),
   ].join(' ');
 }
@@ -153,7 +167,11 @@ function syncControls() {
   el('address').hidden = refresh.hidden = !player;
   el('address').classList.toggle('wrong', Boolean(player && !testnet));
   el('address').textContent = player ? shorten(player) : '';
-  for (const button of buttons) button.disabled = pending || !player || !testnet;
+  renderHand();
+  for (const [card, button] of buttons.entries()) {
+    button.disabled = pending || !player || !testnet || !lastStats || !isPlayable(currentHand(), card);
+    button.classList.toggle('picked', pending && picked === card);
+  }
   picker.disabled = pending || !player || !testnet;
   const selected = flagDraft ?? savedStyle();
   flagInputs.forEach((radio, style) => { radio.checked = style === selected; });
@@ -172,9 +190,15 @@ function showStats() {
     const value = stats?.[key];
     el(key).textContent = value == null || (key === 'best' && value === 0) ? t('empty') : String(value);
   }
+  for (const key of ['flags', 'best', 'turns_total', 'landslides', 'rests', 'falls', 'quetzals'] as const) {
+    const value = stats?.[key];
+    el('stat-' + key).textContent = value == null || (key === 'best' && !value) ? t('empty') : String(value);
+  }
+  el('stat-average').textContent = stats ? averageTurns(stats.turns_total, stats.flags) : t('empty');
   const mapCamp = summitPreview === undefined ? (stats?.camp ?? 0) : 6;
   renderMountain(mapCamp, savedStyle(), altitude,
-    t('mapDescription', camps.map(c => `${c.name} (${altitude(c.altitude)})`).join(', '), camps[mapCamp].name, stats?.flags ?? 0));
+    t('mapDescription', camps.map(c => `${c.name} (${altitude(c.altitude)})`).join(', '), camps[mapCamp].name, stats?.flags ?? 0),
+    t('summitCamp'));
 }
 
 function stopSummitPreview() {
@@ -184,7 +208,7 @@ function stopSummitPreview() {
 
 function setMessage(next: Message, code?: string) {
   message = next;
-  if (next !== 'confirming' && next !== 'pending') rolling = false;
+  if (next !== 'sending' && next !== 'confirming' && next !== 'pending') rolling = false;
   issueCode = code;
   outcome = undefined;
   notices = [];
@@ -197,7 +221,7 @@ async function busy(action: () => Promise<void>) {
   revision++;
   syncControls();
   try { await action(); }
-  finally { pending = false; syncControls(); }
+  finally { pending = false; picked = undefined; syncControls(); }
 }
 
 function showBoard() {
@@ -243,6 +267,16 @@ async function refreshData(address: string | null, ticket: number) {
   const stats = address ? await getStats(address) : undefined;
   if (ticket !== revision) return;
   if (stats) {
+    const previous = lastStats;
+    if (previous && stats.falls > previous.falls) {
+      if (!awaitingFallCount) expiryNotice = true;
+      awaitingFallCount = false;
+    } else if (previous?.expires_ledger && !stats.expires_ledger && !stats.turns &&
+               previous.flags === stats.flags && previous.expires_ledger !== noticedExpiry) {
+      expiryNotice = awaitingFallCount = true;
+      noticedExpiry = previous.expires_ledger;
+    }
+    if (expiryNotice) renderBanner();
     lastStats = stats;
     if (stats.flag_style === confirmedFlag) confirmedFlag = undefined;
   }
@@ -267,6 +301,7 @@ async function refreshQuietly(initial = false) {
 }
 
 connect.addEventListener('click', () => void busy(async () => {
+  el<HTMLDialogElement>('panel-wallet').close();
   install.hidden = friendbot.hidden = true;
   try {
     if (player) {
@@ -274,6 +309,9 @@ connect.addEventListener('click', () => void busy(async () => {
       player = null;
       testnet = false;
       lastStats = undefined;
+      noticedExpiry = 0;
+      awaitingFallCount = false;
+      expiryNotice = false;
       flagDraft = confirmedFlag = undefined;
       uncertain = undefined;
       stopSummitPreview();
@@ -296,6 +334,7 @@ connect.addEventListener('click', () => void busy(async () => {
 }));
 
 refresh.addEventListener('click', () => void busy(async () => {
+  el<HTMLDialogElement>('panel-wallet').close();
   if (!player) return;
   friendbot.hidden = true;
   setMessage('consulted');
@@ -305,8 +344,14 @@ refresh.addEventListener('click', () => void busy(async () => {
 function showTurn(turn: Turn) {
   rolling = false;
   outcome = turn;
+  dealPending = true;
   lastStats = {
-    camp: turn.summit ? 0 : turn.camp, minutes: null,
+    turns_total: (lastStats?.turns_total ?? 0n) + 1n,
+    landslides: (lastStats?.landslides ?? 0n) + BigInt(turn.landslide),
+    rests: (lastStats?.rests ?? 0n) + BigInt(turn.rested),
+    falls: lastStats?.falls ?? 0n,
+    hand: turn.hand, expires_ledger: turn.expires_ledger,
+    camp: turn.summit ? 0 : turn.camp, minutes: turn.summit ? null : 60,
     flags: turn.flags, turns: turn.summit ? 0 : turn.turns, best: turn.best,
     flag_style: savedStyle(), quetzals: turn.quetzals,
   };
@@ -316,6 +361,7 @@ function showTurn(turn: Turn) {
   }
   showStats();
   renderBanner();
+  syncControls();
   if (turn.landslide) sound.play('slide');
   if (turn.summit) sound.play('summit');
   if (turn.quetzal) sound.play('bird');
@@ -337,7 +383,8 @@ function confirmFlag(style: number) {
 
 async function checkAction(action: TxAction, error: PendingTxError, shownAt = writesShown) {
   const isLatest = shownAt === writesShown;
-  rolling = action.method === 'play' && !error.restoring;
+  picked = action.method === 'play' ? action.card : undefined;
+  rolling = action.method === 'play' && action.card !== 3 && !error.restoring;
   setMessage('pending', error.code);
   const result = await recoverAction(error);
   if (result.status === 'UNKNOWN') {
@@ -372,12 +419,18 @@ function runAction(makeAction: (player: string) => TxAction) {
   return busy(async () => {
     if (!player || !testnet) return;
     const action = makeAction(player);
+    if (action.method === 'play') {
+      if (!lastStats || !isPlayable(currentHand(), action.card)) return;
+      picked = action.card;
+      expiryNotice = false;
+      syncControls();
+    }
     friendbot.hidden = true;
     stopSummitPreview();
     showStats();
     try {
       const onStep = (step: TxStep) => {
-        if (action.method === 'play' && step === 'confirming' && !rolling) {
+        if (action.method === 'play' && action.card !== 3 && (step === 'sending' || step === 'confirming') && !rolling) {
           rolling = true;
           sound.play('dice');
         }
@@ -407,6 +460,7 @@ function runAction(makeAction: (player: string) => TxAction) {
           friendbot.hidden = false;
         }
         setMessage(error.key, error.code);
+        if (error.key === 'cardNotInHand') await refreshPlayer(action.player);
       } else {
         setMessage('unconfirmed');
       }
@@ -414,13 +468,37 @@ function runAction(makeAction: (player: string) => TxAction) {
   });
 }
 
-for (const button of buttons) button.addEventListener('click', () => void runAction(player => ({
-  method: 'play', player, trail: Number(button.dataset.trail),
-})));
+for (const [card, button] of buttons.entries()) button.addEventListener('click', () => {
+  if (!button.disabled && isPlayable(currentHand(), card)) void runAction(player => ({ method: 'play', player, card }));
+});
 saveFlag.addEventListener('click', () => {
   const style = flagDraft;
-  if (style !== undefined) void runAction(player => ({ method: 'set_flag', player, style }));
+  if (style !== undefined) {
+    el<HTMLDialogElement>('panel-flag').close();
+    void runAction(player => ({ method: 'set_flag', player, style }));
+  }
 });
+
+for (const opener of document.querySelectorAll<HTMLButtonElement>('[data-open]')) {
+  const panel = el<HTMLDialogElement>('panel-' + opener.dataset.open);
+  const close = panel.querySelector<HTMLButtonElement>('[data-close]')!;
+  opener.addEventListener('click', () => panel.showModal());
+  close.addEventListener('click', () => panel.close());
+  panel.addEventListener('close', () => {
+    // Native modal close restores focus synchronously. Only supply a fallback
+    // when nothing took focus; a queued close event must not steal it back.
+    if (document.activeElement === document.body) opener.focus();
+  });
+  panel.addEventListener('keydown', event => {
+    if (event.key !== 'Tab') return;
+    const controls = [...panel.querySelectorAll<HTMLElement>('button, input, a[href]')]
+      .filter(control => !control.matches(':disabled, [hidden]') && control.getClientRects().length &&
+        (!control.matches('input[type=radio]') || (control as HTMLInputElement).checked));
+    const first = controls[0], last = controls.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  });
+}
 
 function renderPreferences() { updateCopy(); syncControls(); showStats(); showBoard(); renderBanner(); }
 el('theme').addEventListener('click', () => {
