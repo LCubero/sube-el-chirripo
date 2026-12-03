@@ -1,4 +1,5 @@
 import { camps } from './i18n.ts';
+import { flagIcon } from './flags.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
 function node<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, text?: string) {
@@ -18,18 +19,18 @@ const portrait = matchMedia('(width < 1024px)');
 const scene = required('scene'), banner = required('banner');
 const game = document.querySelector('.game')!, stats = document.querySelector('.stats')!;
 const legend = document.querySelector('.legend')!, trailArea = document.querySelector('.trail-area')!;
-let camp = 0, flag = false;
+let camp = 0, flagStyle: number | undefined;
 let altitude = (metres: number) => String(metres);
-export function renderMountain(nextCamp: number, hasFlag: boolean, formatAltitude: typeof altitude, description: string) {
+export function renderMountain(nextCamp: number, style: number | undefined, formatAltitude: typeof altitude, description: string) {
   camp = nextCamp;
-  flag = hasFlag;
+  flagStyle = style;
   altitude = formatAltitude;
   required('map-desc').textContent = description;
   draw();
 }
 function arrange() {
   if (portrait.matches) { scene.after(banner); game.after(stats); stats.after(legend); }
-  else { scene.append(banner); game.before(stats); trailArea.append(legend); }
+  else { scene.append(banner); game.before(stats); (trailArea.querySelector('.trails') ?? trailArea).after(legend); }
   draw();
 }
 portrait.addEventListener('change', arrange);
@@ -50,7 +51,15 @@ if(mobile)shape([[0,.83],[.09,.72],[.17,.50],[.25,.33],[.33,.15],[.40,.22],[.47,
 let pts: number[][];if(mobile){const center=W*.31;pts=camps.map((_,i)=>[Math.round(center+[12,-24,20,-18,26,-10,4][i]),H-52-i*72]);}else{const pad=76;pts=camps.map((_,i)=>[pad+(W-pad*2)*i/6,H-78-i*(H-226)/6+(i%2?9:-2)]);}
 const d=pts.map((p,i)=>i?`Q${(pts[i-1][0]+p[0])/2+((i%2)?8:-8)} ${pts[i-1][1]} ${p[0]} ${p[1]}`:`M${p[0]} ${p[1]}`).join(' ');add(r,'path',{d,fill:'none',stroke:'#102b2a','stroke-width':9,'stroke-linecap':'round'});add(r,'path',{d,fill:'none',stroke:'#e9c79a','stroke-width':3,'stroke-dasharray':'4 7','stroke-linecap':'round'});if(camp>0){const done=pts.slice(0,camp+1).map((p,i)=>i?`Q${(pts[i-1][0]+p[0])/2+((i%2)?8:-8)} ${pts[i-1][1]} ${p[0]} ${p[1]}`:`M${p[0]} ${p[1]}`).join(' ');add(r,'path',{d:done,fill:'none',stroke:'#b0e4be','stroke-width':4,'stroke-linecap':'round'});}
 pts.forEach(([x,y],i)=>{const current=i===camp,passed=i<camp;const color=current?'#ffcf91':passed?'#a9e2bd':'#c5d9cf';const dot=add(r,'g',{});if(current){add(dot,'circle',{cx:x,cy:y,r:15,fill:'#172f2c',stroke:'#ffcf91','stroke-width':2});add(dot,'circle',{cx:x,cy:y-2,r:3.3,fill:'#ffcf91'});add(dot,'path',{d:`M${x} ${y+7}l-5-6h10Z`,fill:'#ffcf91'});}else{add(dot,'circle',{cx:x,cy:y,r:7,fill:passed?'#a9e2bd':'#193b36',stroke:color,'stroke-width':2});if(passed)add(dot,'path',{d:`M${x-3} ${y}l2 2 4-4`,stroke:'#234c3b','stroke-width':1.5,fill:'none','stroke-linecap':'round'});}
-if(i===6){add(r,'path',{d:`M${x} ${y-17}v-24l20 5-20 6`,fill:flag?'#ffcf91':'#d9e5d8',stroke:'#203c38','stroke-width':1.5,'stroke-linejoin':'round'});}
+if(i===6){
+  if (flagStyle === undefined) {
+    add(r,'path',{d:`M${x} ${y-17}v-24l20 5-20 6`,fill:'#d9e5d8',stroke:'#203c38','stroke-width':1.5,'stroke-linejoin':'round'});
+  } else {
+    const flag = flagIcon(flagStyle);
+    for (const [key, value] of Object.entries({ x: x - 3, y: y - 40, width: 26, height: 23 })) flag.setAttribute(key, String(value));
+    r.append(flag);
+  }
+}
 const lines=camps[i].lines;
 // Put the summit text below the trail, opposite the flag. Leave room for the
 // incoming curve and the larger current-camp marker on the lower labels.

@@ -40,7 +40,15 @@ export async function signForPlayer(xdr: string, address: string) {
     throw new WalletError('changedAccount');
   }
   const signed = await varial.signTransaction(xdr, { address, networkPassphrase });
-  check(signed, 'signError');
+  if (signed.error) {
+    const error: unknown = signed.error;
+    const detail = typeof error === 'string' ? error : (error as { message?: unknown }).message;
+    const code = typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
+    if (String(code) === '4001' || /reject|declin|denied|cancel/i.test(String(detail))) {
+      throw new WalletError('signatureRejected');
+    }
+    throw new WalletError('signError');
+  }
   if (!signed.signedTxXdr || signed.signerAddress !== address) {
     throw new WalletError('signerError');
   }

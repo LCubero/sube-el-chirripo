@@ -359,3 +359,46 @@ a { color: var(--accent); }
 .rules .note { color: var(--muted); }
 .footer > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .contract { white-space: normal; }
+
+@media (width >= 1024px) {
+  .stats { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .stat { padding-inline: 10px; gap: 6px; }
+}
+.picker { min-inline-size: 0; margin: 16px 0 0; padding: 0; border: 0; color: var(--ink); }
+.picker legend { padding: 0; margin-bottom: 8px; font-weight: 750; }
+.flag-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--trail-gap); --trail-gap: 12px; }
+.flag-options label { display: flex; gap: 6px; align-items: center; min-height: 44px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.flag-options label:has(:checked) { border-color: var(--accent); }
+.flag-options input { margin: 0; accent-color: var(--accent); }
+.flag-icon { display: inline-block; width: 22px; height: 20px; flex: none; vertical-align: middle; }
+#route .flag-icon { width: 26px; height: 23px; }
+#save-flag { margin-top: 8px; padding: 4px 12px; }
+.leaderboard { margin-block: 16px; padding: 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+.leaderboard table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.leaderboard :is(th, td) { padding: 6px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.leaderboard :is(th, td):nth-child(2) { text-align: start; }
+.leaderboard th:first-child { width: 16%; }
+.leaderboard th:nth-child(2) { width: 30%; }
+.leaderboard .flag-icon { margin-inline-end: 4px; }
+.leaderboard .current-player { background: var(--bg); }
+.leaderboard .you { display: block; color: var(--accent); }
+.banner .sighting:not([hidden]) { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.sighting svg { width: 22px; height: 22px; flex: none; }
+@media (width < 1024px) {
+  .flag-options { --trail-gap: 8px; }
+}
+@media (width < 500px) {
+  .flag-options label { display: grid; grid-template-columns: auto auto; justify-content: center; justify-items: center; gap: 2px 6px; text-align: center; padding: 4px 2px; }
+  .flag-options label span { grid-column: 1 / -1; font-size: .875rem; overflow-wrap: anywhere; }
+  .leaderboard table { font-size: .75rem; }
+  .leaderboard :is(th, td) { padding-inline: 2px; }
+  .leaderboard .flag-icon { display: block; }
+}
+
+/* Polish: consistent stat alignment, a full-width last stat when the count is odd, and a palette-matching flag button. */
+.stat { align-items: flex-start; }
+@media (max-width: 1023px) { .stats > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.legend + .picker { margin-top: 16px; }
+#save-flag { min-height: 44px; padding: 8px 16px; background: #3a2e22; color: #e0b42a; border: 1px solid #6b5537; border-radius: 6px; font-weight: 650; }
+#save-flag:hover:not(:disabled) { background: #4a3b2b; }
+#save-flag:disabled { color: #c9a63a; opacity: 1; }
