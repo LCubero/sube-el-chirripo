@@ -8,6 +8,38 @@
   --ocre-edge:#bd9f13;
 }
 
+/* Painted UI palette (gpt-07). Unused by the current layout. */
+:root {
+  --paint-ink: #04131f;
+  --paint-plate: linear-gradient(128deg, #113344, #071e2d 62%, #041824);
+  --paint-edge: #6a7b7c;
+  --paint-gold: #eed699;
+  --paint-aqua: #73dce8;
+  --paint-text: #f9f4e7;
+  --paint-text-muted: #c0d0d6;
+  /* Keep opaque over art; pair with the text, gold and aqua tokens here. */
+  --paint-text-plate: #071e2d;
+  --paint-display-font: Georgia, serif;
+  --paint-frame-radius: 13px;
+  --paint-plate-radius: 10px;
+  --paint-button-radius: 11px;
+  --paint-plate-shadow: inset 0 0 0 3px #051b29, inset 0 0 0 4px #c7ad693b;
+  --paint-lift-shadow: 0 3px 10px #00151bbe;
+}
+
+html[data-theme="light"] {
+  --paint-ink: #e1ebf4;
+  --paint-plate: linear-gradient(128deg, #fafbfb, #eef3f6 62%, #e1ebf4);
+  --paint-edge: #607582;
+  --paint-gold: #76520f;
+  --paint-aqua: #075966;
+  --paint-text: #142b38;
+  --paint-text-muted: #40545e;
+  --paint-text-plate: #fafbfb;
+  --paint-plate-shadow: inset 0 0 0 3px #fafbfb, inset 0 0 0 4px #76520f40;
+  --paint-lift-shadow: 0 3px 10px #142b3840;
+}
+
 body{background:var(--bg)}
 
 h1,h2,.stat-value,.banner strong{color:var(--heading)}
