@@ -46,7 +46,29 @@ describe('write controls', () => {
     setAttribute() {}
   }
 
-  it('keeps the confirmed flag and unlocks after wallet timeout and a stalled post-recovery player read', async () => {
+  async function withWriteControls(check: (ui: ReturnType<typeof writeControls>) => Promise<void>) {
+    const ui = writeControls();
+    try {
+      vi.resetModules();
+      await import('./main.ts');
+      ui.node('connect').fire();
+      await ui.flush();
+      await check(ui);
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      vi.doUnmock('./bindings/src/index.js');
+      vi.doUnmock('./game.ts');
+      vi.doUnmock('./tx.ts');
+      vi.doUnmock('./wallet.ts');
+      vi.doUnmock('./flags.ts');
+      vi.doUnmock('./mountain.ts');
+    }
+  }
+
+  function writeControls() {
     const nodes = new Map<string, Node>();
     const node = (id: string) => {
       if (!nodes.has(id)) nodes.set(id, new Node());
@@ -87,21 +109,28 @@ describe('write controls', () => {
     }));
     vi.stubGlobal('fetch', stalledFetch);
     vi.spyOn(rpc.Server.prototype, 'getLatestLedger').mockResolvedValue({ sequence: 1 } as rpc.Api.GetLatestLedgerResponse);
+    // Keep the error constructors shared with the test after resetting main's module state.
+    vi.doMock('./tx.ts', () => transactions);
     vi.doMock('./game.ts', async importOriginal => {
       const real = await importOriginal<typeof import('./game.ts')>();
       stalledStats = real.getStats;
       return { act, decodeTurn: real.decodeTurn, getStats, getBoard, recoverAction };
     });
     vi.doMock('./wallet.ts', async importOriginal => ({ ...await importOriginal<typeof import('./wallet.ts')>(),
-      connectWallet: async () => player, onTestnet: async () => true,
+      WalletError, connectWallet: async () => player, onTestnet: async () => true,
     }));
     vi.doMock('./flags.ts', () => ({ flagNames: ['ochre', 'lagoon', 'mist'], flagIcon: () => new Node() }));
     vi.doMock('./mountain.ts', () => ({ renderMountain }));
-    try {
-      await import('./main.ts');
-      const flush = () => vi.advanceTimersByTimeAsync(0);
-      node('connect').fire();
-      await flush();
+    return { node, trail, radios, player, stats, renderMountain, getStats, act, recoverAction, stalledFetch,
+      settleRecovery: (result: Status) => settleRecovery(result),
+      readStalledStats: () => stalledStats(player),
+      flush: () => vi.advanceTimersByTimeAsync(0),
+    };
+  }
+
+  it('keeps the confirmed flag and unlocks after wallet timeout and a stalled post-recovery player read', () =>
+    withWriteControls(async ({ node, trail, radios, renderMountain, getStats, act, recoverAction, stalledFetch,
+      settleRecovery, readStalledStats, flush }) => {
       expect(trail.disabled).toBe(false);
       radios[2].fire('change');
       getStats.mockRejectedValueOnce(new Error('player read unavailable'));
@@ -124,7 +153,7 @@ describe('write controls', () => {
       expect(trail.disabled).toBe(true);
       trail.fire();
       expect(act).toHaveBeenCalledTimes(3);
-      getStats.mockImplementationOnce(() => stalledStats(player));
+      getStats.mockImplementationOnce(readStalledStats);
       settleRecovery({ status: 'SUCCESS' });
       await flush();
       expect(trail.disabled).toBe(true);
@@ -156,18 +185,41 @@ describe('write controls', () => {
       expect(node('recovery-warning')).toHaveProperty('hidden', true);
       expect(act).toHaveBeenCalledTimes(4);
       expect(node('board-state').textContent).toContain('No pudimos consultar la tabla');
-    } finally {
-      vi.clearAllTimers();
-      vi.useRealTimers();
-      vi.unstubAllGlobals();
-      vi.restoreAllMocks();
-      vi.doUnmock('./bindings/src/index.js');
-      vi.doUnmock('./game.ts');
-      vi.doUnmock('./wallet.ts');
-      vi.doUnmock('./flags.ts');
-      vi.doUnmock('./mountain.ts');
-    }
-  });
+    }));
+
+  it('keeps the newer confirmed flag when rechecking an older unknown save succeeds', () =>
+    withWriteControls(async ({ node, radios, player, stats, renderMountain, getStats, act, recoverAction,
+      settleRecovery, flush }) => {
+      const pending = new transactions.PendingTxError('SUBMISSION_UNKNOWN', 'older-flag-hash', 120);
+      const save = node('save-flag');
+      radios[0].fire('change');
+      act.mockRejectedValueOnce(pending);
+      save.fire();
+      await flush();
+      expect(act).toHaveBeenNthCalledWith(1, { method: 'set_flag', player, style: 0 }, expect.any(Function));
+      settleRecovery({ status: 'UNKNOWN' });
+      await flush();
+      expect(node('recovery-warning')).toHaveProperty('hidden', false);
+
+      getStats.mockResolvedValue({ ...stats, flag_style: 2 });
+      radios[2].fire('change');
+      save.fire();
+      await flush();
+      expect(act).toHaveBeenNthCalledWith(2, { method: 'set_flag', player, style: 2 }, expect.any(Function));
+      expect(renderMountain.mock.lastCall?.[1]).toBe(2);
+
+      node('recheck').fire();
+      await flush();
+      expect(recoverAction).toHaveBeenCalledTimes(2);
+      expect(recoverAction).toHaveBeenLastCalledWith(pending);
+      settleRecovery({ status: 'SUCCESS' });
+      await flush();
+      expect(node('recovery-warning')).toHaveProperty('hidden', true);
+      expect(renderMountain.mock.lastCall?.[1]).toBe(2);
+      radios[2].fire('change');
+      expect(save.disabled).toBe(true);
+      expect(node('banner-title').textContent).toBe('Bandera guardada.');
+    }));
 });
 
 describe('recovery deadline', () => {

@@ -30,7 +30,9 @@ let board: Awaited<ReturnType<typeof getBoard>> | undefined;
 let boardFailed = false;
 let flagDraft: number | undefined;
 let confirmedFlag: number | undefined;
-let uncertain: { action: TxAction; error: PendingTxError } | undefined;
+let uncertain: { action: TxAction; error: PendingTxError; shownAt: number } | undefined;
+// Counts confirmed writes shown on screen, so a recovered older result never overwrites a newer one.
+let writesShown = 0;
 const recheck = el<HTMLButtonElement>('recheck');
 const explorer = el<HTMLAnchorElement>('tx-explorer');
 const savedStyle = () => confirmedFlag ?? lastStats?.flag_style ?? 0;
@@ -303,11 +305,12 @@ function confirmFlag(style: number) {
   syncControls();
 }
 
-async function checkAction(action: TxAction, error: PendingTxError) {
+async function checkAction(action: TxAction, error: PendingTxError, shownAt = writesShown) {
+  const isLatest = shownAt === writesShown;
   setMessage('pending', error.code);
   const result = await recoverAction(error);
   if (result.status === 'UNKNOWN') {
-    uncertain = { action, error };
+    uncertain = { action, error, shownAt };
     setMessage('outcomeUnknown');
     return;
   }
@@ -320,17 +323,18 @@ async function checkAction(action: TxAction, error: PendingTxError) {
   } else if (error.restoring) {
     setMessage('restoreConfirmed');
   } else if (action.method === 'set_flag') {
-    confirmFlag(action.style);
+    // Only the latest write may set the local override; the readback decides the rest.
+    if (isLatest) confirmFlag(action.style); else setMessage('flagSaved');
   } else {
     setMessage('transactionConfirmed');
-    try { if (result.returnValue) showTurn(decodeTurn(result.returnValue)); }
+    try { if (isLatest && result.returnValue) showTurn(decodeTurn(result.returnValue)); }
     catch { console.warn('[chirripo]', 'INVALID_RETURN_VALUE', error.hash.slice(0, 8)); }
   }
   await refreshPlayer(action.player);
 }
 
 recheck.addEventListener('click', () => void busy(async () => {
-  if (uncertain) await checkAction(uncertain.action, uncertain.error);
+  if (uncertain) await checkAction(uncertain.action, uncertain.error, uncertain.shownAt);
 }));
 
 function runAction(makeAction: (player: string) => TxAction) {
@@ -344,9 +348,11 @@ function runAction(makeAction: (player: string) => TxAction) {
       const onStep = (step: TxStep) => setMessage(step);
       if (action.method === 'play') {
         const { value: turn } = await act(action, onStep);
+        writesShown += 1;
         showTurn(turn);
       } else {
         await act(action, onStep);
+        writesShown += 1;
         confirmFlag(action.style);
       }
       await refreshPlayer(action.player);
