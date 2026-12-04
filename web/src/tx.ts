@@ -23,6 +23,7 @@ export type TxStep = 'preparing' | 'signature' | 'sending' | 'confirming';
 export type TxAction = { method: 'play'; player: string; card: number; expected: bigint }
   | { method: 'set_flag'; player: string; style: number }
   | { method: 'set_nick'; player: string; nick: string }
+  | { method: 'clear_nick'; player: string }
   | { method: 'abandon'; player: string };
 type TxIssue = 'unfunded' | 'restoreRequired' | 'simulationFailed' | 'resourceFailed'
   | 'pending' | 'expired' | 'feeTooHigh' | 'invalidTrail' | 'invalidFlag' | 'invalidNick' | 'cardNotInHand' | 'staleTurn' | 'unconfirmed';
@@ -114,7 +115,7 @@ export function confirmationFailure(result: rpc.Api.GetFailedTransactionResponse
 }
 
 export function decodeReturn<M extends TxAction['method']>(client: Client, method: M, value: xdr.ScVal) {
-  if (method === 'abandon') {
+  if (method === 'abandon' || method === 'clear_nick') {
     client.spec.funcResToNative(method, value); // Validate the void ABI result.
     return null as (M extends 'play' ? Turn : null);
   }

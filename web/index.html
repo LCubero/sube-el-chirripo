@@ -107,7 +107,7 @@
   <details class="milestones">
     <summary id="milestones-heading" data-msg="milestones"></summary>
     <h2 data-msg="milestones"></h2>
-    <p data-msg="milestoneHint"></p><ol id="milestone-list"></ol>
+    <ol id="milestone-list"></ol>
   </details>
 </section>
 <section class="dock" data-label="choose">
@@ -144,6 +144,7 @@
   <header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-info"/></svg><h2 id="title-milestone"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header>
   <div class="sheet milestone-sheet"><p id="milestone-position"></p><p id="milestone-fact"></p><p id="milestone-chip"></p><div id="milestone-sources" class="source-links"></div></div>
 </dialog>
+<dialog id="panel-remove-nick" aria-labelledby="title-remove-nick" aria-describedby="remove-nick-explain"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-alert"/></svg><h2 id="title-remove-nick" data-msg="removeNickTitle"></h2></div><button type="button" class="icon-action" data-close data-label="close">×</button></header><div class="sheet"><p id="remove-nick-explain" data-msg="removeNickExplain"></p><div class="nick-actions"><button type="button" data-close data-msg="cancelNick" autofocus></button><button type="button" id="confirm-remove-nick" data-msg="removeNick"></button></div></div></dialog>
 <dialog id="panel-abandon" aria-labelledby="title-abandon"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-external"/></svg><h2 id="title-abandon" data-msg="abandon"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><p data-msg="abandonExplain"></p><button type="button" id="confirm-abandon" data-msg="abandon"></button></div></dialog>
 <dialog id="panel-summit" aria-labelledby="title-summit" aria-describedby="summit-turns">
 <header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-flag"/></svg><h2 id="title-summit" data-msg="summitTitle"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header>
@@ -183,7 +184,7 @@
 <p id="nick-help" data-msg="nickHelp"></p>
 <input id="nick" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nick-help nick-hint nick-count" disabled>
 <p id="nick-hint" aria-live="polite"></p>
-<div class="nick-actions"><button id="save-nick" type="submit" data-msg="saveNick" disabled></button><button id="cancel-nick" type="button" data-msg="cancelNick" disabled></button></div>
+<div class="nick-actions"><button id="save-nick" type="submit" data-msg="saveNick" disabled></button><button id="cancel-nick" type="button" data-msg="cancelNick" disabled></button><button type="button" id="remove-nick" data-open="remove-nick" data-msg="removeNick" aria-haspopup="dialog" hidden disabled></button></div>
 <div id="nick-status" class="profile-status" role="status" aria-live="polite" aria-atomic="true" hidden>
 <svg aria-hidden="true"><use id="nick-status-icon"/></svg><strong id="nick-status-title"></strong><p id="nick-status-detail"></p>
 </div>

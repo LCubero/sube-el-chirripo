@@ -258,6 +258,37 @@ describe('write controls', () => {
       expect(node('nick-status-title').textContent).toBe('Apodo guardado.');
     }));
 
+  it.each([false, true])('removes a nickname only on confirmation and stays on Perfil (reject: %s)', rejected =>
+    withWriteControls(async ({ node, player, stats, getStats, act, flush }) => {
+      const profile = node('panel-statistics');
+      profile.hidden = false;
+      expect(node('remove-nick').hidden).toBe(true);
+      getStats.mockResolvedValue({ ...stats, nick: 'Hiker' });
+      node('refresh').fire();
+      await flush();
+      expect(node('remove-nick').hidden).toBe(false);
+      expect(act).not.toHaveBeenCalled();
+      let sending = '';
+      act.mockImplementationOnce(async (_action, onStep) => {
+        onStep('sending');
+        sending = node('nick-status-title').textContent;
+        if (rejected) throw new WalletError('signatureRejected');
+      });
+      node('panel-remove-nick').showModal();
+      node('confirm-remove-nick').fire();
+      await flush();
+      expect(act).toHaveBeenCalledExactlyOnceWith({ method: 'clear_nick', player }, expect.any(Function));
+      expect(node('panel-remove-nick').open).toBe(false);
+      expect(profile.hidden).toBe(false);
+      expect(sending).toBe('Enviando');
+      expect(node('nick-status').dataset.tone).toBe(rejected ? 'danger' : 'safe');
+      if (rejected) expect(node('nick-status-detail').textContent).toMatch(/rechaz/i);
+      else expect(node('nick-status-title').textContent).toBe('Apodo quitado.');
+      expect(node('nick').value).toBe(rejected ? 'Hiker' : '');
+      expect(node('profile-name').textContent).toBe(rejected ? 'Hiker' : node('address').textContent);
+      expect(node('remove-nick').hidden).toBe(!rejected);
+    }));
+
   it('shows flag progress and wallet or fee failures without leaving Perfil', () =>
     withWriteControls(async ({ node, radios, act, flush }) => {
       const profile = node('panel-statistics');
@@ -602,18 +633,19 @@ function fixture(fee = '100', restoreFee?: string) {
 }
 
 describe('submitAction', () => {
-  it('encodes and sends a nickname write through the shared pipeline with one signature', async () => {
+  it.each(['set_nick', 'clear_nick'] as const)('encodes %s through the shared pipeline with one signature', async method => {
     const { keypair, sign, send, server } = fixture();
     const client = new Client({ contractId, networkPassphrase, rpcUrl });
     const player = keypair.publicKey();
-    const nick = 'Pura Vida_5';
-    const result = await submitAction({ method: 'set_nick', player, nick }, { server, sign, client });
+    const args = method === 'set_nick' ? { player, nick: 'Pura Vida_5' } : { player };
+    const action = method === 'set_nick' ? { method, player, nick: args.nick! } : { method, player };
+    const result = await submitAction(action, { server, sign, client });
     expect(sign).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledTimes(1);
     const [tx] = send.mock.calls[0];
     expect(tx.operations[0]).toMatchObject({ type: 'invokeHostFunction', func: xdr.HostFunction.hostFunctionTypeInvokeContract(
       new xdr.InvokeContractArgs({ contractAddress: new Address(contractId).toScAddress(),
-        functionName: 'set_nick', args: client.spec.funcArgsToScVals('set_nick', { player, nick }) }),
+        functionName: method, args: client.spec.funcArgsToScVals(method, args) }),
     ) });
     expect(result.value).toBeNull();
   });

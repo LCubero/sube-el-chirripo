@@ -1,7 +1,30 @@
 import { expect, it } from 'vitest';
-import { cardCopy, cardFace, isPlayable, averageTurns, describeTurn, turnCues } from './cards.ts';
+import { cardCopy, cardFace, isPlayable, averageTurns, describeTurn, selectionSummary, turnCues } from './cards.ts';
 import type { Turn } from './bindings/src/index.js';
 import { setLocale } from './i18n.ts';
+
+it.each([
+  [0, 'derrumbe con 1 (17', 'slide on 1 (17'],
+  [1, 'derrumbe con 1–2 (33', 'slide on 1–2 (33'],
+  [2, 'derrumbe con 1–3: bajas 1 (50', 'slide on 1–3: back 1 (50'],
+  [3, 'sin moverte; renueva el reloj', 'no move; resets clock'],
+  [4, 'Próximo sendero sin derrumbe', 'Next trail has no landslide'],
+  [5, '−1 turno (mín. 0; una vez por subida)', '−1 turn (min. 0; once per climb)'],
+  [6, '+1 paso en senderos sin derrumbe (3 cargas)', '+1 step on trails without a slide (3 charges)'],
+])('summarizes card %i in both languages', (id, es, en) => {
+  try {
+    setLocale('es');
+    expect(selectionSummary(id)).toContain(es);
+    setLocale('en');
+    expect(selectionSummary(id)).toContain(en);
+  } finally { setLocale('es'); }
+});
+
+it('reflects active Guide and Boots independently and together', () => {
+  expect(selectionSummary(1, true)).toBe('Normal · +2 pasos · Sin riesgo');
+  expect(selectionSummary(1, false, 1)).toContain('+3 pasos · derrumbe con 1–2');
+  expect(selectionSummary(1, true, 1)).toBe('Normal · +3 pasos · Sin riesgo');
+});
 
 it.each([
   [0, 'Carta de sendero', '1 de 6'], [1, 'Carta de sendero', '2 de 6'],

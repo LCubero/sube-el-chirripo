@@ -871,6 +871,7 @@ dialog::backdrop { background: #13181ab8; }
 .profile-status > p { grid-column: 2; margin: 0; }
 .passport .profile-status { margin: 0; }
 .nick-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+#remove-nick { grid-column: 1 / -1; justify-self: start; }
 .nick-actions button { min-height: 44px; padding-inline: 12px; font: 700 15px/1.2 var(--paint-display-font); }
 .player-stats dd { font-size: 20px; font-weight: 800; color: var(--accent); }
 @media (width < 1024px) {
@@ -995,7 +996,7 @@ button.trail:disabled:has(.face-copy) { border-color: var(--button-frame); borde
 :is(#play-card, #next-climb, #save-nick, #save-flag, dialog button[aria-pressed="true"], .catalogue-filters button[aria-pressed="true"]):not(:disabled) {
   color: white; background: var(--primary-bg); border-color: var(--primary-edge); box-shadow: var(--primary-shadow);
 }
-#confirm-abandon:not(:disabled) { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
+:is(#confirm-abandon, #confirm-remove-nick, #remove-nick):not(:disabled) { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
 :is(dialog, .hand-controls, .nick-actions, .wallet-install-notice, .catalogue-filters, .milestones) button:disabled,
 #save-flag:disabled {
   border-style: dashed; color: var(--button-muted-ink); background: var(--button-muted-face); box-shadow: none;

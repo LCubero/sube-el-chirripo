@@ -2,7 +2,7 @@
 
 Desde `web/`, ejecuta `npm ci` y `npm run dev` para jugar localmente. El sitio usa Varial en Testnet. `npm run build` deja el sitio en `dist/` con la base de GitHub Pages `/sube-el-chirripo/`.
 
-El juego usa el contrato v5.1 en Testnet: `CBPCWJS62LVNAIOWTF3CAAUNA6MEFKBYNOSUG527DR23S6EY2VJQ2I73`. Las partidas y los rankings de v4 y v5 siguen en sus contratos anteriores; no se migraron. El apodo es público y se guarda en el mismo contrato.
+El juego usa el contrato v5.2 en Testnet: `CAX6HHGJOGI6YZXBLSXSDF7YWDZ4JFVPT5LNNGK7EJE735AJXWXWQ7G4`. Las partidas y los rankings de v4 y v5 siguen en sus contratos anteriores; no se migraron. El apodo es público y se guarda en el mismo contrato.
 
 ## Regenerar el cliente del contrato
 

@@ -2,6 +2,13 @@
 
 Cambios del juego por versión, en estilo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las fechas son las de los commits, no las de publicación en Testnet ni en Pages.
 
+## [5.2] — 2026-12-04
+
+### Añadido
+
+- `clear_nick`: cada jugador puede quitar su apodo con su firma; también se borra de su fila del ranking (`45dff8f`, `c143ecd`).
+- Contrato nuevo en Testnet `CAX6HHGJOGI6YZXBLSXSDF7YWDZ4JFVPT5LNNGK7EJE735AJXWXWQ7G4`; empieza sin partidas ni ranking.
+
 ## [5.1] — 2026-12-02
 
 ### Añadido

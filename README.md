@@ -17,7 +17,7 @@ El ranking es **recreativo**: existe riesgo de selección por reversión y de in
 
 ## Contrato en Testnet
 
-v5.1 · [`CBPCWJS62LVNAIOWTF3CAAUNA6MEFKBYNOSUG527DR23S6EY2VJQ2I73`](https://stellar.expert/explorer/testnet/contract/CBPCWJS62LVNAIOWTF3CAAUNA6MEFKBYNOSUG527DR23S6EY2VJQ2I73)
+v5.2 · [`CAX6HHGJOGI6YZXBLSXSDF7YWDZ4JFVPT5LNNGK7EJE735AJXWXWQ7G4`](https://stellar.expert/explorer/testnet/contract/CAX6HHGJOGI6YZXBLSXSDF7YWDZ4JFVPT5LNNGK7EJE735AJXWXWQ7G4)
 
 ## TTL: qué dura y por qué
 

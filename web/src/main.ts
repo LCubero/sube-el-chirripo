@@ -1,5 +1,5 @@
 import { catalogueCards, detailCopy, isRare, type CardEntry, type CardFilter } from './catalogue.ts';
-import { averageTurns, cardCopy, cardFace, describeTurn, isPlayable, isTrail, riskPercent, turnCues } from './cards.ts';
+import { averageTurns, cardCopy, cardFace, describeTurn, isPlayable, isTrail, riskPercent, selectionSummary, turnCues } from './cards.ts';
 import './style.css';
 import { HandSelection } from './selection.ts';
 import { campAtStep, SUMMIT_STEP, validateNick } from './route.ts';
@@ -193,6 +193,9 @@ const saveFlag = el<HTMLButtonElement>('save-flag');
 const nickInput = el<HTMLInputElement>('nick');
 const saveNick = el<HTMLButtonElement>('save-nick');
 const cancelNick = el<HTMLButtonElement>('cancel-nick');
+const removeNick = el<HTMLButtonElement>('remove-nick');
+const confirmRemoveNick = el<HTMLButtonElement>('confirm-remove-nick');
+const removeNickPanel = el<HTMLDialogElement>('panel-remove-nick');
 const nickForm = el<HTMLFormElement>('nick-form');
 let nickEdited = false;
 let confirmedNick: string | undefined;
@@ -212,6 +215,8 @@ function syncNickEditor() {
   nickInput.setAttribute('aria-invalid', String(invalid));
   saveNick.disabled = nickInput.disabled || validNick === null || validNick === savedNick();
   cancelNick.disabled = nickInput.disabled || !nickEdited;
+  removeNick.hidden = !savedNick();
+  confirmRemoveNick.disabled = removeNick.disabled = nickInput.disabled || removeNick.hidden || Boolean(uncertain);
 }
 const flagInputs = flagNames.map((name, style) => {
   const label = document.createElement('label');
@@ -230,7 +235,7 @@ let outcome: Turn | undefined;
 let message: Message = 'disconnected';
 let profileStatus: 'nick-status' | 'flag-status' | undefined;
 function setActionStatusTarget(method?: TxAction['method']) {
-  profileStatus = method === 'set_nick' ? 'nick-status' : method === 'set_flag' ? 'flag-status' : undefined;
+  profileStatus = method === 'set_nick' || method === 'clear_nick' ? 'nick-status' : method === 'set_flag' ? 'flag-status' : undefined;
   for (const id of ['nick-status', 'flag-status']) {
     if (id !== profileStatus) el(id).hidden = true;
   }
@@ -392,7 +397,7 @@ function renderBanner() {
     const status = el(profileStatus);
     const sending = message === 'sending' || message === 'confirming';
     const progress = txSteps.some(step => step === message);
-    const success = message === 'flagSaved' || message === 'nickSaved' || message === 'restoreConfirmed';
+    const success = message === 'flagSaved' || message === 'nickSaved' || message === 'nickRemoved' || message === 'restoreConfirmed';
     const statusTone = progress ? 'signing' : success ? 'safe' : message === 'pending' ? 'info' : 'danger';
     const summary = progress || (success && message !== 'restoreConfirmed') ? title
       : success ? t('transactionConfirmed') : message === 'pending' ? t('profileChecking') : t('profileSaveFailed');
@@ -458,11 +463,10 @@ function syncControls() {
 
 function showSelection() {
   const card = selection.card;
-  const copy = card === undefined ? undefined : cardCopy(card, lastStats?.guide, lastStats?.bootsRemaining);
   for (const [id, button] of buttons.entries()) button.setAttribute('aria-pressed', String(id === card));
   playCard.disabled = !selection.canPlay(playBlocked());
-  detailCard.disabled = !copy || pending;
-  const summary = copy ? [t('selectedCard', copy.name), ...copy.lines.slice(0, 2)].join(' · ') : '';
+  detailCard.disabled = card === undefined || pending;
+  const summary = card === undefined ? '' : selectionSummary(card, lastStats?.guide, lastStats?.bootsRemaining);
   if (el('selection-summary').textContent !== summary) el('selection-summary').textContent = summary;
 }
 
@@ -498,7 +502,7 @@ function showStats() {
   el('towards').hidden = step % 2 === 0;
   el('towards').textContent = step % 2 ? ` · ${t('towards', camps[campIndex + 1].name)}` : '';
   el('profile-identity').hidden = !player;
-  el('profile-name').textContent = (confirmedNick ?? stats?.nick) || t('explorerName');
+  el('profile-name').textContent = savedNick() || (player ? shorten(player) : '');
   el('profile-banner').replaceChildren(...(stats || confirmedFlag !== undefined ? [flagIcon(savedStyle())] : []));
   el('altitude').textContent = altitude(camp.altitude);
   el('time').textContent = stats?.minutes == null ? t('empty') : t('minutes', stats.minutes);
@@ -642,7 +646,7 @@ async function refreshData(address: string | null, ticket: number) {
     dealPending ||= !previous || stats.rev !== previous.rev || stats.hand.join() !== previous.hand.join();
     lastStats = stats;
     if (stats.flag_style === confirmedFlag) confirmedFlag = undefined;
-    if (stats.nick === confirmedNick) confirmedNick = undefined;
+    if ((stats.nick ?? '') === confirmedNick) confirmedNick = undefined;
   }
   showStats();
   syncControls();
@@ -835,8 +839,9 @@ async function checkAction(action: TxAction, error: PendingTxError, shownAt = wr
   } else if (action.method === 'set_flag') {
     // Only the latest write may set the local override; the readback decides the rest.
     if (isLatest) { writesShown += 1; confirmFlag(action.style); } else setMessage('flagSaved');
-  } else if (action.method === 'set_nick') {
-    if (isLatest) { writesShown += 1; confirmNick(action.nick); } else setMessage('nickSaved');
+  } else if (action.method === 'set_nick' || action.method === 'clear_nick') {
+    if (isLatest) { writesShown += 1; confirmNick(action.method === 'set_nick' ? action.nick : ''); }
+    else setMessage(action.method === 'set_nick' ? 'nickSaved' : 'nickRemoved');
   } else if (action.method === 'abandon') {
     if (isLatest) { writesShown += 1; confirmAbandon(); } else setMessage('transactionConfirmed');
   } else {
@@ -881,7 +886,7 @@ function runAction(makeAction: (player: string) => TxAction) {
         await act(action, onStep);
         writesShown += 1;
         if (action.method === 'set_flag') confirmFlag(action.style);
-        else if (action.method === 'set_nick') confirmNick(action.nick);
+        else if (action.method === 'set_nick' || action.method === 'clear_nick') confirmNick(action.method === 'set_nick' ? action.nick : '');
         else confirmAbandon();
       }
       await refreshPlayer(action.player);
@@ -972,7 +977,8 @@ saveFlag.addEventListener('click', () => {
 function confirmNick(nick: string) {
   confirmedNick = nick;
   nickEdited = false;
-  setMessage('nickSaved');
+  setMessage(nick ? 'nickSaved' : 'nickRemoved');
+  showStats();
   syncControls();
 }
 
@@ -992,9 +998,17 @@ nickForm.addEventListener('submit', event => {
   void runAction(player => ({ method: 'set_nick', player, nick }));
 });
 
+async function clearNick() {
+  if (!removeNickPanel.open || confirmRemoveNick.disabled) return;
+  removeNickPanel.close();
+  await runAction(player => ({ method: 'clear_nick', player }));
+  if (screen === 'profile' && document.activeElement === document.body && !nickInput.disabled) nickInput.focus();
+}
+confirmRemoveNick.addEventListener('click', () => void clearNick());
+
 for (const panel of document.querySelectorAll<HTMLDialogElement>('dialog')) {
   const openers = [...document.querySelectorAll<HTMLButtonElement>(`[data-open="${panel.id.slice('panel-'.length)}"]`)];
-  const close = panel.querySelector<HTMLButtonElement>('[data-close]')!;
+  const closers = panel.querySelectorAll<HTMLButtonElement>('[data-close]');
   let lastOpener: HTMLButtonElement | undefined;
   for (const opener of openers) opener.addEventListener('click', () => {
     const parent = opener.closest('dialog');
@@ -1004,7 +1018,7 @@ for (const panel of document.querySelectorAll<HTMLDialogElement>('dialog')) {
     } else lastOpener = opener;
     panel.showModal();
   });
-  close.addEventListener('click', () => panel.close());
+  for (const close of closers) close.addEventListener('click', () => panel.close());
   // A click on the backdrop lands on the dialog itself, outside its box: close like ×.
   panel.addEventListener('click', event => {
     if (event.target !== panel) return;

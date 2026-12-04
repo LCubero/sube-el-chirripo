@@ -291,6 +291,15 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const row = page.locator('#board-rows tr').filter({ hasText: shortAddress });
       await expect(row.getByText(nick, { exact: true })).toBeVisible();
       await expect(row.getByText('Tú', { exact: true })).toBeVisible();
+      await navigate('profile');
+      await page.locator('#remove-nick').click();
+      await page.locator('#confirm-remove-nick').click();
+      await expect(page.locator('#nick-status')).toContainText('Apodo quitado.', { timeout: 60_000 });
+      await expect(page.locator('#nick')).toHaveValue('');
+      await expect(page.locator('#remove-nick')).toBeHidden();
+      await expect(page.locator('.menu [data-destination="profile"]')).toHaveAttribute('aria-current', 'page');
+      expect(submissions.attempted - before).toBe(2);
+      submissions.confirmed++;
       await navigate('game');
     });
     await step('02b-abandon', async () => {
