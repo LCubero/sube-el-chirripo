@@ -111,7 +111,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
     const playedCount = playedRevisions.length;
     if (index < 3) {
       await expect(trail(index).locator('.card-gain')).toHaveText('+' + (index + 1 + Number(boots)) + (index === 0 && !boots ? ' paso' : ' pasos'));
-      await expect(trail(index).locator('.card-risk')).toHaveText(guide ? 'Riesgo de derrumbe 0 % (Guía)' : 'Riesgo de derrumbe ' + [17, 33, 50][index] + ' %');
+      await expect(trail(index).locator('.card-risk')).toHaveText('Riesgo ' + (guide ? 0 : [17, 33, 50][index]) + ' %');
     } else if (index === 3) await expect(trail(index).locator('.card-risk')).toHaveText('Sin riesgo');
     const previousTurns = await numericStat('turns');
     const flags = await numericStat('flags');
@@ -141,7 +141,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
         turns = Math.max(0, previousTurns - 1);
         await expect(page.locator('#bonus-erased')).toHaveText('Borrar usado');
       }
-      if (index === 6) await expect(page.locator('#bonus-boots')).toHaveText('Botas: +1 en 3 jugadas');
+      if (index === 6) await expect(page.locator('.bonus:has(#bonus-boots)')).toHaveAttribute('aria-label', 'Botas: +1 en 3 jugadas');
     } else {
       const rollPrefix = /^Dado: ([1-6]) · /;
       expect(result).toMatch(rollPrefix);

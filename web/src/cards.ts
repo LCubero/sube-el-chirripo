@@ -31,6 +31,11 @@ export function cardCopy(id: number, guide = false, bootsRemaining = 0) {
   return { name: t(name), lines: [t('steps', '+0'), t('noRisk'), t(effect), t(cost)], boosted: false, protected: false,
     detail: t((['cardRestDetail', 'cardGuideDetail', 'cardEraseDetail', 'cardBootsDetail'] as const)[id - trails.length]) };
 }
+export function cardFace(id: number, guide = false, boots = 0) {
+  const copy = cardCopy(id, guide, boots);
+  return { ...copy, lines: [copy.lines[0], isTrail(id) ? t('faceRisk', guide ? 0 : riskPercent(id)) : copy.lines[1], copy.lines[3]] };
+}
+
 export function averageTurns(turns: bigint, flags: number) {
   if (!flags) return t('empty');
   const divisor = BigInt(flags);

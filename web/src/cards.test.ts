@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
-import { isPlayable, averageTurns, describeTurn, turnCues } from './cards.ts';
+import { cardFace, isPlayable, averageTurns, describeTurn, turnCues } from './cards.ts';
 import type { Turn } from './bindings/src/index.js';
+
+it('keeps compact card rows truthful with and without active effects', () => {
+  expect(cardFace(0, true, 2).lines).toEqual(['+2 pasos', 'Riesgo 0\u00a0%', '+1 turno']);
+  expect(cardFace(3, true, 2).lines).toEqual(['+0 pasos', 'Sin riesgo', '+1 turno']);
+  expect(cardFace(0).lines).toEqual(['+1 paso', 'Riesgo 17\u00a0%', '+1 turno']);
+});
 
 it('allows any dealt card but rejects undealt cards, including Acampar', () => {
   expect(isPlayable([2, 0, 6], 1)).toBe(false);

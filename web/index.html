@@ -37,7 +37,7 @@
 </defs></svg>
 <div class="shell"><main class="game show-intro">
 <header class="top">
-<div class="brand"><svg class="brandmark" viewBox="0 0 68 44" aria-hidden="true"><path fill="#a8e634" d="m0 37 20-21 7 5L39 5l25 28-16-9-8-9-12 15-8-6z"/><path fill="#37c7c7" d="m23 38 15-17 8 8 6-3 16 12z"/><path fill="#fff" d="m28 20 11-15 13 15-12-7-5 7-3-2z"/></svg><h1 id="game-title" tabindex="-1"><small data-msg="heroLead"></small>Chirripó</h1></div>
+<h1 class="brand" id="game-title" tabindex="-1"><button type="button" data-destination="home"><svg class="brandmark" viewBox="0 0 68 44" aria-hidden="true"><path fill="#a8e634" d="m0 37 20-21 7 5L39 5l25 28-16-9-8-9-12 15-8-6z"/><path fill="#37c7c7" d="m23 38 15-17 8 8 6-3 16 12z"/><path fill="#fff" d="m28 20 11-15 13 15-12-7-5 7-3-2z"/></svg><span class="brand-name"><small data-msg="heroLead"></small>Chirripó</span></button></h1>
 <nav class="menu" data-label="navigation">
 <button type="button" class="icon-action" data-destination="home" data-label="navHome" aria-current="page"><svg aria-hidden="true"><use href="#ref-peak"/></svg><span data-msg="navHome"></span></button>
 <button type="button" class="icon-action" data-destination="game" data-label="navGame"><svg aria-hidden="true"><use href="#i-tent"/></svg><span data-msg="navGame"></span></button>
@@ -47,7 +47,7 @@
 <button type="button" class="icon-action" data-destination="guide" data-label="navGuide"><svg aria-hidden="true"><use href="#ref-spark"/></svg><span data-msg="navGuide"></span></button>
 </nav>
 <div class="session">
-<button type="button" class="icon-action" id="abandon" data-open="abandon" data-label="abandon" aria-haspopup="dialog" disabled><svg aria-hidden="true"><use href="#i-external"/></svg></button>
+<button type="button" class="icon-action" id="abandon" data-open="abandon" data-label="abandon" aria-haspopup="dialog" disabled><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="abandonShort"></span></button>
 <button type="button" class="icon-action" data-open="options" data-label="options" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
 <button type="button" class="icon-action" id="header-wallet"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span data-msg="connectShort"></span></button>
 </div>
@@ -84,7 +84,7 @@
 <div id="catalogue-cards" class="catalogue-cards"></div>
 </section>
 <section class="stats" data-label="stats">
-<header class="place"><i aria-hidden="true"><svg><use href="#i-tent"/></svg></i><div><div><span id="camp"></span> <span id="altitude"></span></div><h2 id="step-count"></h2></div></header>
+<header class="place"><i aria-hidden="true"><svg><use href="#i-tent"/></svg></i><div><div><span id="camp"></span> <span id="altitude"></span></div><h2 id="step-count"></h2><span id="towards" hidden></span></div></header>
 <div class="climb-hud">
 <div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-counter"/></svg><div class="stat-content"><span class="stat-label" data-msg="turns"></span><strong class="stat-value" id="turns"></strong></div></div>
 <div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-clock"/></svg><div class="stat-content"><span class="stat-label" data-msg="time"></span><strong class="stat-value" id="time"></strong></div></div>
@@ -93,15 +93,15 @@
 </section>
 <section class="map-space" aria-labelledby="milestones-heading">
   <div id="scene">
-    <svg id="landscape" viewBox="0 0 1000 563" role="img" aria-labelledby="map-title map-desc">
+    <svg id="landscape" viewBox="0 0 1000 563" role="group" aria-labelledby="map-title" aria-describedby="map-desc">
       <title id="map-title" data-msg="mapTitle"></title><desc id="map-desc"></desc>
-      <g id="landscape-content"><image width="1000" height="563"/><g id="route" aria-hidden="true"></g></g>
+      <g id="landscape-content"><image width="1000" height="563"/><g id="route"></g></g>
     </svg>
   </div>
   <details class="milestones">
     <summary id="milestones-heading" data-msg="milestones"></summary>
     <h2 data-msg="milestones"></h2>
-    <ol id="milestone-list"></ol>
+    <p data-msg="milestoneHint"></p><ol id="milestone-list"></ol>
   </details>
 </section>
 <section class="dock" data-label="choose">
@@ -116,7 +116,7 @@
 <button id="detail-card" class="card-info" type="button" data-open="card" aria-haspopup="dialog" disabled><span aria-hidden="true">ⓘ</span> <span data-msg="detailCard"></span></button>
 </div>
 </section>
-<div class="trailfoot"><button type="button" data-destination="cards" data-msg="viewCards"></button><button type="button" data-destination="profile" data-msg="tileProfile"></button><div class="climb-record">
+<div class="trailfoot"><button type="button" data-destination="cards" data-msg="viewCards"></button><button type="button" data-destination="profile" data-msg="profileExpedition"></button><div class="climb-record">
 <div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-flag"/></svg><div class="stat-content"><span class="stat-label" data-msg="flags"></span><strong class="stat-value" id="flags"></strong></div></div>
 <div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-trophy"/></svg><div class="stat-content"><span class="stat-label" data-msg="best"></span><strong class="stat-value" id="best"></strong></div></div>
 <div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-bird"/></svg><div class="stat-content"><span class="stat-label" data-msg="quetzals"></span><strong class="stat-value" id="quetzals"></strong></div></div>
@@ -133,7 +133,7 @@
 <button class="trail rare" data-card="5" disabled><span class="trail-art" aria-hidden="true"></span><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
 <button class="trail rare" data-card="6" disabled><span class="trail-art" aria-hidden="true"></span><span><span class="trail-name"></span><span class="trail-caption trail-mobile"></span></span></button>
 </template>
-<dialog id="panel-card" aria-labelledby="title-card"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-info"/></svg><h2 id="title-card"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet card-detail"><img id="card-scene" alt=""><p id="card-description"></p><ul id="card-values"></ul></div></dialog>
+<dialog id="panel-card" aria-labelledby="title-card"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-info"/></svg><h2 id="title-card"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet card-detail"><div class="card-detail-art"><div id="detail-front" class="shelf-card" aria-hidden="true"></div><img id="card-scene" alt=""></div><p id="card-description"></p><ul id="card-values"></ul><nav class="card-pagination" aria-labelledby="card-position"><button type="button" id="previous-card" data-msg="previousCard"></button><span id="card-position"></span><button type="button" id="next-card" data-msg="nextCard"></button></nav></div></dialog>
 <dialog id="panel-milestone" closedby="any" aria-labelledby="title-milestone">
   <header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-info"/></svg><h2 id="title-milestone"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header>
   <div class="sheet"><p id="milestone-position"></p><p id="milestone-fact"></p></div>
@@ -147,7 +147,7 @@
 <h2 id="title-summit" data-msg="summitTitle"></h2>
 <p id="summit-turns"></p><p id="new-record" class="sighting" data-msg="newRecord" hidden></p>
 <div id="summit-flag" class="summit-flag" aria-hidden="true"></div>
-<ul class="summit-rewards"><li id="summit-flag-number"></li><li id="summit-birds" hidden></li><li id="summit-shinies" hidden></li></ul>
+<ul class="summit-rewards"><li><svg aria-hidden="true"><use href="#i-tent"/></svg><span id="summit-altitude"></span></li><li><svg aria-hidden="true"><use href="#i-flag"/></svg><span id="summit-flag-number"></span></li><li hidden><svg aria-hidden="true"><use href="#i-bird"/></svg><span id="summit-birds"></span></li><li hidden><svg aria-hidden="true"><use href="#i-bird"/></svg><span id="summit-shinies"></span></li></ul>
 <p id="summit-sighting" class="sighting" hidden></p>
 <p id="unknown-sightings" class="note" data-msg="sightingsUnknown" hidden></p>
 <div class="summit-actions"><button type="button" class="connect" id="next-climb" data-msg="nextClimb"></button><button type="button" id="summit-ranking" data-msg="introRanking"></button></div>
@@ -156,15 +156,21 @@
 <header class="expedition-heading"><svg aria-hidden="true"><use href="#i-trophy"/></svg><div><h2 id="title-ranking" tabindex="-1" data-msg="boardTop"></h2><p data-msg="boardRule"></p></div></header>
 <button id="ranking-back" type="button" data-msg="back" hidden></button>
 <div class="expedition-layout">
-<aside class="expedition-plate champion" id="champion" hidden><img data-expedition-art="laurel" alt=""><p class="eyebrow" data-msg="champion"></p><h3 id="champion-name"></h3><p id="champion-address"></p><p id="champion-score"></p></aside>
-<div class="leaderboard"><p><span data-msg="total"></span>: <strong id="total"></strong></p><p id="board-state" role="status"></p>
-<table id="board-table" aria-labelledby="title-ranking" hidden><thead><tr><th scope="col" data-msg="rank"></th><th scope="col" data-msg="climber"></th><th scope="col" data-msg="bestTurns"></th><th scope="col" data-msg="flagCount"></th><th scope="col" data-msg="quetzals"></th></tr></thead><tbody id="board-rows"></tbody></table>
+<aside class="expedition-plate champion" id="champion" hidden><img data-expedition-art="laurel" alt=""><div id="champion-banner"></div><p class="eyebrow" data-msg="champion"></p><h3 id="champion-name"></h3><p id="champion-address"></p><p id="champion-score"></p></aside>
+<div class="leaderboard"><p class="ranking-source" data-msg="rankingSource"></p><p><span data-msg="total"></span>: <strong id="total"></strong></p><p id="board-state" role="status"></p>
+<table id="board-table" aria-labelledby="title-ranking" hidden><thead><tr>
+<th scope="col" data-label="rank"><span class="rank-full" data-msg="rank" aria-hidden="true"></span><span class="rank-short" aria-hidden="true">#</span></th>
+<th scope="col" data-msg="climber"></th>
+<th scope="col" data-label="bestTurns"><span class="rank-full" data-msg="bestTurns" aria-hidden="true"></span><span class="rank-short" data-msg="rankTurnsShort" aria-hidden="true"></span></th>
+<th scope="col" data-label="flagCount"><span class="rank-full" data-msg="flagCount" aria-hidden="true"></span><span class="rank-short" aria-hidden="true"><svg><use href="#i-flag"/></svg> <span data-msg="rankFlagsShort"></span></span></th>
+<th scope="col" data-label="quetzals"><span class="rank-full" data-msg="quetzals" aria-hidden="true"></span><span class="rank-short" aria-hidden="true"><svg><use href="#i-bird"/></svg> <span data-msg="rankBirdsShort"></span></span></th>
+</tr></thead><tbody id="board-rows"></tbody></table>
 </div></div></section>
 <section id="panel-statistics" class="expedition-screen" aria-labelledby="title-statistics" hidden>
 <header class="expedition-heading"><svg aria-hidden="true"><use href="#i-flag"/></svg><div><h2 id="title-statistics" tabindex="-1" data-msg="expedition"></h2><p id="expedition-connect-note" data-msg="expeditionDetail"></p></div></header>
-<div class="expedition-layout"><div class="expedition-plate passport"><img data-expedition-art="avatar" alt=""><form id="nick-form" class="nick-form"><div class="preference-copy"><label for="nick" data-msg="nick"></label><p data-msg="nickHelp"></p></div><div class="nick-fields"><input id="nick" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nick-hint" disabled><button id="save-nick" type="submit" data-msg="saveNick" disabled></button></div><p class="note" id="nick-hint" aria-live="polite"></p></form></div>
+<div class="expedition-layout"><div class="expedition-plate passport"><div id="profile-identity" class="profile-identity" hidden><img data-expedition-art="avatar" alt=""><strong id="profile-name"></strong><div id="profile-banner"></div></div><form id="nick-form" class="nick-form"><div class="preference-copy"><label for="nick" data-msg="nick"></label><p data-msg="nickHelp"></p></div><div class="nick-fields"><input id="nick" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nick-hint" disabled><button id="save-nick" type="submit" data-msg="saveNick" disabled></button></div><p class="note" id="nick-hint" aria-live="polite"></p></form></div>
 <div class="expedition-stack">
-<div class="expedition-plate"><dl class="profile-totals"><div><dt data-msg="summits"></dt><dd id="stat-flags"></dd></div><div><dt data-msg="statBirds"></dt><dd id="stat-quetzals"></dd></div><div><dt data-msg="statBest"></dt><dd id="stat-best"></dd></div></dl></div>
+<div class="expedition-plate"><dl class="profile-totals"><div><dt><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="summits"></span></dt><dd id="stat-flags"></dd></div><div><dt><svg aria-hidden="true"><use href="#i-bird"/></svg><span data-msg="statBirds"></span></dt><dd id="stat-quetzals"></dd></div><div><dt><svg aria-hidden="true"><use href="#i-trophy"/></svg><span data-msg="statBest"></span></dt><dd id="stat-best"></dd></div></dl></div>
 <div class="expedition-plate"><fieldset class="picker" id="picker" disabled><legend data-msg="yourFlag"></legend><div id="flag-options" class="flag-options"></div><button type="button" class="icon-action" id="save-flag"><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="saveFlag"></span></button></fieldset></div>
 <div class="expedition-plate"><dl class="player-stats"><div><dt data-msg="turnsTotal"></dt><dd id="stat-turns_total"></dd></div><div><dt data-msg="slides"></dt><dd id="stat-landslides"></dd></div><div><dt data-msg="rests"></dt><dd id="stat-rests"></dd></div><div><dt data-msg="falls"></dt><dd id="stat-falls"></dd></div><div><dt data-msg="shinies"></dt><dd id="stat-shinies"></dd></div><div><dt data-msg="guides"></dt><dd id="stat-guides"></dd></div><div><dt data-msg="erases"></dt><dd id="stat-erases"></dd></div><div><dt data-msg="boots"></dt><dd id="stat-boots"></dd></div><div><dt data-msg="average"></dt><dd id="stat-average"></dd></div></dl><p class="note" data-msg="averageNote"></p></div></div></div></section>
 <dialog id="panel-options" aria-labelledby="title-options"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-gear"/></svg><h2 id="title-options" data-msg="options"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><div class="preferences">
@@ -194,7 +200,7 @@
 <a href="https://es.wikipedia.org/wiki/Parque_nacional_Chirrip%C3%B3" target="_blank" rel="noopener noreferrer">Wikipedia</a></div>
 </article></section>
 </main>
-<footer class="homefoot"><span data-msg="title"></span><span data-msg="footer"></span></footer></div>
+<footer class="homefoot"><span data-msg="footer"></span></footer></div>
 <dialog id="panel-wallet" aria-labelledby="title-wallet"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-wallet"/></svg><h2 id="title-wallet" data-msg="wallet"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><span class="network" data-msg="network"></span><div class="wallet" id="wallet"><span class="address" id="address" hidden></span><button id="refresh" hidden data-msg="refresh"></button></div></div></dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>

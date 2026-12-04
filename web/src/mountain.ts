@@ -39,9 +39,13 @@ const progress = add(route, 'path', { d, class: 'route-progress' });
 const stops = add(route, 'g', {});
 let previous = '';
 let step = 0;
+let names: readonly string[] = [];
+let openStop: (index: number) => void;
 let flagStyle: number | undefined;
 
-export function renderMountain(nextStep: number, style: number | undefined, description: string) {
+export function renderMountain(nextStep: number, style: number | undefined, description: string, milestoneNames: readonly string[], activate: (index: number) => void) {
+  names = milestoneNames;
+  openStop = activate;
   step = nextStep;
   flagStyle = style;
   svg.querySelector('#map-desc')!.textContent = description;
@@ -51,7 +55,7 @@ export function renderMountain(nextStep: number, style: number | undefined, desc
 function draw() {
   const width = svg.clientWidth;
   if (!width) return;
-  const key = `${width}/${step}/${flagStyle}`;
+  const key = `${width}/${step}/${flagStyle}/${names.join()}`;
   if (key === previous) return;
   previous = key;
   const unit = 1000 / width;
@@ -59,6 +63,7 @@ function draw() {
   progress.setAttribute('stroke-dasharray', `${distance} ${path.getTotalLength()}`);
   progress.setAttribute('stroke-width', String(2.5 * unit));
   progress.setAttribute('visibility', step > 0 ? 'visible' : 'hidden');
+  const focusedStop = document.activeElement?.getAttribute('data-stop');
   stops.replaceChildren();
 
   function stop(index: number, current: boolean) {
@@ -66,14 +71,31 @@ function draw() {
     const showNumber = current || index % 2 === 0;
     const marker = current ? add(stops, 'g', { 'data-marker': '', 'data-step': step, 'data-camp': campAtStep(step) }) : stops;
     const group = add(marker, 'g', { transform: `translate(${x} ${y}) scale(${unit})` });
+    if (index % 2 === 0) {
+      group.setAttribute('data-stop', String(index));
+      group.setAttribute('role', 'button');
+      group.setAttribute('tabindex', '0');
+      group.setAttribute('aria-haspopup', 'dialog');
+      group.setAttribute('aria-label', names[index / 2]);
+      add(group, 'circle', { r: 14, class: 'route-stop-target' });
+      const activate = () => { group.focus(); openStop(index / 2); };
+      group.addEventListener('click', activate);
+      group.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        activate();
+      });
+    } else group.setAttribute('aria-hidden', 'true');
     add(group, 'circle', { r: showNumber ? 9 : 3, class: 'route-step', 'data-route-step': index,
       'data-current': String(current), 'data-passed': String(index < step) });
     if (showNumber) add(group, 'text', { class: 'route-number', 'text-anchor': 'middle', y: 4 }, String(index));
     if (current) add(group, 'path', { class: 'route-pointer', d: index === SUMMIT_STEP ? 'M-5 14H5L0 9Z' : 'M-5 -14H5L0 -9Z' });
   }
 
-  for (let i = 0; i <= SUMMIT_STEP; i++) if (i !== step) stop(i, false);
-  stop(step, true);
+  for (let i = 0; i <= SUMMIT_STEP; i++) stop(i, i === step);
+  if (focusedStop !== null && focusedStop !== undefined) {
+    stops.querySelector<SVGGElement>(`[data-stop="${focusedStop}"]`)?.focus();
+  }
   const peak = path.getPointAtLength(distanceAtStep(path, SUMMIT_STEP));
   add(stops, 'image', {
     class: 'flag-icon', 'data-summit-flag': '', 'aria-hidden': 'true',

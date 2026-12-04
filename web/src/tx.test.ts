@@ -39,7 +39,7 @@ describe('write controls', () => {
     focus = vi.fn();
     prepend(child: Node) { this.children.unshift(child); }
     dataset: Record<string, string> = {};
-    parentElement = { title: '' };
+    parentElement = { title: '', setAttribute: vi.fn() };
     style = { setProperty: vi.fn() };
     classList = { add: vi.fn(), remove() {}, toggle() {} };
     children: Node[] = [];
@@ -167,7 +167,8 @@ describe('write controls', () => {
       getStats.mockResolvedValue(active);
       node('refresh').fire();
       await flush();
-      expect(node('bonus-boots').textContent).toBe('Botas: +1 en 1 jugada');
+      expect(node('bonus-boots').textContent).toBe('Botas ·1');
+      expect(node('bonus-boots').parentElement.setAttribute).toHaveBeenCalledWith('aria-label', 'Botas: +1 en 1 jugada');
       expect(trail.attributes.get('aria-label')).toContain('Botas: +2 pasos');
 
       act.mockResolvedValueOnce({ value: { best: 0, camp: 0, camp_before: 0, card: 3, expires_ledger: 725, flags: 0,

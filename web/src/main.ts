@@ -1,5 +1,5 @@
 import { catalogueCards, detailCopy, isRare, type CardEntry, type CardFilter } from './catalogue.ts';
-import { averageTurns, cardCopy, describeTurn, isPlayable, isTrail, riskPercent, turnCues } from './cards.ts';
+import { averageTurns, cardCopy, cardFace, describeTurn, isPlayable, isTrail, riskPercent, turnCues } from './cards.ts';
 import './style.css';
 import { HandSelection } from './selection.ts';
 import { campAtStep, SUMMIT_STEP, validateNick } from './route.ts';
@@ -21,7 +21,7 @@ import { createSound } from './sound.ts';
 import { connectWallet, disconnectWallet, onTestnet, WalletError, WrongNetworkError } from './wallet.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const renderMilestones = setupMilestonePanel(value => t('altitude', value));
+const { render: renderMilestones, show: showMilestone } = setupMilestonePanel(value => t('altitude', value));
 const sound = createSound();
 const soundButton = el<HTMLButtonElement>('sound');
 const landscape = document.querySelector<SVGSVGElement>('#landscape')!;
@@ -44,6 +44,7 @@ for (const art of ['hero', 'hiker', 'bird'] as const) {
   game.style.setProperty(`--${art}-art`, `url("${artUrl(art)}")`);
 }
 const introPlay = el<HTMLButtonElement>('intro-play');
+const introPlayLabel = introPlay.querySelector('span')!;
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('.menu [data-destination]')];
 const screens = { home: 'intro', cards: 'catalogue', ranking: 'panel-ranking', profile: 'panel-statistics', guide: 'panel-help' } as const;
 let screen = initialScreen;
@@ -220,7 +221,7 @@ function updateCopy() {
   for (const node of document.querySelectorAll<HTMLElement>('[data-label]')) {
     const label = t(node.dataset.label as Message);
     node.setAttribute('aria-label', label);
-    if (node.dataset.open) node.title = label;
+    if (node.dataset.open || node.matches('#board-table th')) node.title = label;
   }
   for (const choice of ['dark', 'light'] as const) {
     el('theme-' + choice).setAttribute('aria-pressed', String(theme === choice));
@@ -240,12 +241,30 @@ function updateCopy() {
   }));
 }
 
+const deck = catalogueCards('all').filter((entry): entry is number => entry !== 'back');
+for (const [id, direction] of [['previous-card', -1], ['next-card', 1]] as const) {
+  el(id).addEventListener('click', () => {
+    if (typeof inspectedCard !== 'number') return;
+    inspectedCard = deck[(deck.indexOf(inspectedCard) + direction + deck.length) % deck.length];
+    showCardDetail();
+  });
+}
+
 function showCardDetail() {
   if (inspectedCard === undefined) return;
   const copy = detailCopy(inspectedCard, inspectHand && lastStats?.guide, inspectHand ? lastStats?.bootsRemaining : 0);
   const image = el<HTMLImageElement>('card-scene');
   image.classList.toggle('shared-back', inspectedCard === 'back');
   image.src = cardArt(inspectedCard, 'scene');
+  const front = el('detail-front');
+  front.hidden = inspectedCard === 'back';
+  el('card-position').parentElement!.hidden = inspectedCard === 'back';
+  if (typeof inspectedCard === 'number') {
+    front.dataset.type = String(inspectedCard);
+    front.style.setProperty('--card-art', `url("${cardArt(inspectedCard)}")`);
+    renderFace(front, inspectedCard, inspectHand && lastStats?.guide, inspectHand ? lastStats?.bootsRemaining : 0);
+    el('card-position').textContent = t('cardPosition', deck.indexOf(inspectedCard) + 1, deck.length);
+  }
   el('title-card').textContent = copy.name;
   el('card-description').textContent = copy.detail;
   const values = [copy.gain, copy.risk, copy.cost, copy.frequency, copy.notInitial].filter(Boolean);
@@ -257,42 +276,40 @@ function showCardDetail() {
   }));
 }
 
+function renderFace(face: HTMLElement, id: number, guide = false, boots = 0) {
+  const copy = cardFace(id, guide, boots);
+  const span = (className: string, value = '') => {
+    const node = document.createElement('span');
+    node.className = className;
+    node.textContent = value;
+    return node;
+  };
+  const art = span('trail-art');
+  const badge = span('face-badge', t(isTrail(id) ? 'filterTrails' : 'filterSupport'));
+  const selected = span('face-check', '✓');
+  selected.setAttribute('aria-hidden', 'true');
+  const effects = span('face-effects');
+  if (copy.boosted) effects.append(span('face-chip', t('bootsLabel')));
+  if (copy.protected) effects.append(span('face-chip', t('guideLabel')));
+  art.append(badge, selected, effects);
+  const plate = span('face-copy');
+  const lines = span('trail-mobile');
+  copy.lines.forEach((value, index) => {
+    const highlight = index === 0 && copy.boosted || index === 1 && copy.protected;
+    lines.append(span(['card-gain', 'card-risk', 'card-cost'][index] + (highlight ? ' card-highlight' : ''), value));
+  });
+  plate.append(span('trail-name', copy.name), lines);
+  face.replaceChildren(art, plate);
+  face.setAttribute('aria-label', [badge.textContent, copy.name, ...copy.lines.map((line, index) =>
+    index === 0 && copy.boosted ? t('bootsBoost', line) : line),
+    ...Array.from(effects.children, chip => chip.textContent)].join(' · '));
+}
+
 function showCardCopy() {
-  for (const [id, button] of buttons.entries()) {
-    const copy = cardCopy(id, lastStats?.guide, lastStats?.bootsRemaining);
-    button.querySelector('.trail-name')!.textContent = copy.name;
-    button.querySelector('.trail-mobile')!.replaceChildren(...copy.lines.map((value, i) => {
-      const span = document.createElement('span');
-      span.className = ['card-gain', 'card-risk', 'card-effect', 'card-cost'][i];
-      span.textContent = value;
-      if (i === 0 && copy.boosted) {
-        span.classList.add('card-highlight');
-        const label = document.createElement('small');
-        label.className = 'boots-label card-highlight';
-        label.textContent = t('bootsLabel');
-        return [span, label];
-      }
-      if (i === 1 && copy.protected) span.classList.add('card-highlight');
-      return span;
-    }).flat());
-    button.setAttribute('aria-label', [copy.name, ...copy.lines.map((line, i) => i === 0 && copy.boosted ? t('bootsBoost', line) : line)].join(' · '));
-  }
+  for (const [id, button] of buttons.entries()) renderFace(button, id, lastStats?.guide, lastStats?.bootsRemaining);
   for (const { entry, button } of catalogueButtons) {
-    const copy = detailCopy(entry);
-    const name = document.createElement('strong');
-    name.textContent = copy.name;
-    const copyPlate = document.createElement('span');
-    copyPlate.className = 'catalogue-copy';
-    copyPlate.append(name);
-    if (entry !== 'back') {
-      const [gain, risk, effect, cost] = cardCopy(entry).lines;
-      for (const line of isTrail(entry) ? [gain, risk] : [effect, cost]) {
-        const value = document.createElement('span');
-        value.textContent = line;
-        copyPlate.append(value);
-      }
-    }
-    button.replaceChildren(copyPlate);
+    if (entry !== 'back') renderFace(button, entry);
+    else button.textContent = t('cardBack');
   }
   showCardDetail();
 }
@@ -351,6 +368,7 @@ function syncControls() {
   el('abandon').hidden = !player;
   introConnect.hidden = Boolean(player);
   introPlay.hidden = !player;
+  introPlayLabel.textContent = t(lastStats?.expires_ledger ? 'resumeClimb' : 'heroPlay');
   el('expedition-connect-note').hidden = Boolean(player);
   introConnect.disabled = headerWallet.disabled = refresh.disabled = recheck.disabled = pending;
   el('recovery-warning').hidden = !uncertain;
@@ -403,7 +421,8 @@ function showStats() {
     ['shiny', t('shinies') + ': ' + (stats?.shinies ?? '—')],
   ]) {
     const indicator = el('bonus-' + id);
-    indicator.textContent = label;
+    indicator.textContent = id === 'boots' && remaining ? t('bootsCompact', remaining) : label;
+    indicator.parentElement!.setAttribute('aria-label', label);
     indicator.parentElement!.title = label;
   }
   for (const [id, active] of [['guide', stats?.guide], ['boots', remaining], ['erased', stats?.erased]] as const) {
@@ -414,6 +433,11 @@ function showStats() {
   showSelection();
   const camp = camps[campIndex];
   el('camp').textContent = camp.name;
+  el('towards').hidden = step % 2 === 0;
+  el('towards').textContent = step % 2 ? t('towards', camps[campIndex + 1].name) : '';
+  el('profile-identity').hidden = !player;
+  el('profile-name').textContent = (confirmedNick ?? stats?.nick) || t('explorerName');
+  el('profile-banner').replaceChildren(...(stats || confirmedFlag !== undefined ? [flagIcon(savedStyle())] : []));
   el('altitude').textContent = altitude(camp.altitude);
   el('time').textContent = stats?.minutes == null ? t('empty') : t('minutes', stats.minutes);
   el('total').textContent = board == null ? t('empty') : String(board.summits);
@@ -429,7 +453,10 @@ function showStats() {
   el('stat-average').textContent = stats ? averageTurns(stats.turns_total, stats.flags) : t('empty');
   renderMilestones(step);
   renderMountain(step, savedStyle(),
-    t('mapDescription', camps.map(c => `${c.name} (${altitude(c.altitude)})`).join(', '), `${camp.name} · ${t('stepCount', step, SUMMIT_STEP)}`, stats?.flags ?? 0));
+    t('mapDescription', camps.map(c => `${c.name} (${altitude(c.altitude)})`).join(', '), `${camp.name} · ${t('stepCount', step, SUMMIT_STEP)}`, stats?.flags ?? 0), camps.map(place => place.name), index => {
+      showMilestone(index);
+      el<HTMLDialogElement>('panel-milestone').showModal();
+    });
 }
 
 function setMessage(next: Message, code?: string) {
@@ -460,11 +487,15 @@ function showBoard() {
     const address = shorten(champion.player);
     el('champion-name').textContent = champion.nick || address;
     el('champion-address').textContent = champion.nick ? address : '';
+    el('champion-banner').replaceChildren(flagIcon(champion.flag_style));
     el('champion-score').textContent = t('championScore', champion.best, champion.flags);
   }
   el('board-rows').replaceChildren(...rows.map((entry, index) => {
     const row = document.createElement('tr');
-    row.insertCell().textContent = String(index + 1);
+    const badge = document.createElement('span');
+    badge.className = 'rank-badge';
+    badge.textContent = String(index + 1);
+    row.insertCell().append(badge);
     const climber = row.insertCell();
     const identity = document.createElement('div');
     identity.className = 'leader-identity';
@@ -619,6 +650,7 @@ function renderSummit() {
   const { turn, record, birds, shinies } = summitSummary;
   el('summit-turns').textContent = t('summitTurns', t('turnsCount', turn.turns));
   el('summit-flag').replaceChildren(flagIcon(savedStyle()));
+  el('summit-altitude').textContent = t('altitude', String(camps[camps.length - 1].altitude).replace(/(?=\d{3}$)/, '\u00a0'));
   el('summit-flag-number').textContent = t('summitFlagReward', turn.flags);
   const regular = birds === undefined || shinies === undefined ? 0 : birds - shinies;
   for (const [id, count, singular, plural] of [
@@ -626,7 +658,7 @@ function renderSummit() {
     ['summit-shinies', shinies ?? 0, 'summitShiny', 'summitShinies'],
   ] as const) {
     const reward = el(id);
-    reward.hidden = count <= 0;
+    reward.hidden = reward.parentElement!.hidden = count <= 0;
     reward.textContent = count > 0 ? t(count === 1 ? singular : plural, count) : '';
   }
   el('new-record').hidden = !record;
