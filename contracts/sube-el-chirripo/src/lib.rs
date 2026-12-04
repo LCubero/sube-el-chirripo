@@ -313,8 +313,8 @@ impl SubeElChirripo {
             let mut row = rows.get_unchecked(index as u32);
             row.nick = String::from_str(&env, "");
             rows.set(index as u32, row);
+            storage::save_leaderboard(&env, &rows);
         }
-        storage::save_leaderboard(&env, &rows);
         storage::touch_instance(&env);
     }
 }

@@ -1080,3 +1080,26 @@ fn clear_nick_renews_ttls_only_when_removing_a_nick() {
     client.clear_nick(&player);
     assert_eq!(ttls(), before);
 }
+
+#[test]
+fn clear_nick_only_changes_the_matching_leaderboard_row() {
+    let (env, client, alice) = setup();
+    let bob = Address::generate(&env);
+    let nick = |s| soroban_sdk::String::from_str(&env, s);
+    client.set_nick(&alice, &nick("Primera"));
+    client.set_nick(&bob, &nick("Segunda"));
+    play_until_summit(&client, &alice, 1);
+    play_until_summit(&client, &bob, 0);
+
+    let before = client.leaderboard();
+    assert_eq!(before.len(), 2);
+    let bob_index = before.iter().position(|row| row.player == bob).unwrap() as u32;
+    let mut expected = before.clone();
+    let mut row = expected.get(bob_index).unwrap();
+    row.nick = nick("");
+    expected.set(bob_index, row);
+
+    client.clear_nick(&bob);
+    assert_eq!(client.leaderboard(), expected);
+    assert_eq!(client.get_nick(&alice), nick("Primera"));
+}
