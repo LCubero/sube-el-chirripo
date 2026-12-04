@@ -19,7 +19,7 @@
   --paint-text-muted: #c0d0d6;
   /* Keep opaque over art; pair with the text, gold and aqua tokens here. */
   --paint-text-plate: #071e2d;
-  --paint-display-font: Georgia, serif;
+  --paint-display-font: 'Display digits', Georgia, serif;
   --paint-frame-radius: 13px;
   --paint-plate-radius: 10px;
   --paint-button-radius: 11px;
@@ -275,10 +275,29 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   --button-shadow: var(--paint-plate-shadow);
   --current-bg: var(--paint-text-plate);
 }
+/* Keep Georgia letters; use local lining figures for display numerals. */
+@font-face {
+  font-family: 'Display digits';
+  src: local('Cambria'), local('Times New Roman'), local('Liberation Serif'), local('DejaVu Serif');
+  unicode-range: U+0030-0039;
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'Display digits';
+  src: local('Cambria Bold'), local('Times New Roman Bold'), local('Liberation Serif Bold'), local('DejaVu Serif Bold');
+  unicode-range: U+0030-0039;
+  font-weight: 700;
+}
+html { overflow-y: scroll; }
+@supports (scrollbar-gutter: stable) {
+  html { overflow-y: auto; scrollbar-gutter: stable; }
+}
 body { min-height: 100vh; background: var(--shell-bg); }
 .shell { max-width: 1520px; margin: auto; padding: 14px clamp(8px, 1.8vw, 30px); }
 .game {
-  position: relative; isolation: isolate; display: grid; gap: 12px;
+  --game-gap: 12px;
+  --screen-inset: clamp(20px,3vw,50px);
+  position: relative; isolation: isolate; display: grid; gap: var(--game-gap);
   background: var(--frame-bg); border: 1px solid var(--frame-edge);
   border-radius: var(--paint-frame-radius); box-shadow: 0 18px 50px #0004;
 }
@@ -429,7 +448,7 @@ body { min-height: 100vh; background: var(--shell-bg); }
 .session button, [data-close] { min-width: 44px; padding: 0; }
 .session #header-wallet { min-width: 126px; padding: 8px 12px; white-space: nowrap; font-size: 13px; }
 .session #header-wallet.disconnect { color: var(--danger); border-color: currentColor; }
-.show-intro #abandon { display: none; }
+.show-intro #abandon { visibility: hidden; }
 @media (max-width: 1023px) {
   .top { grid-template-columns: minmax(0, 1fr) auto; padding: 7px 12px; gap: 7px; }
   .top > .menu { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -449,18 +468,15 @@ body { min-height: 100vh; background: var(--shell-bg); }
 }
 /* Juego: location and live HUD, atlas and Hitos, then the shared tray. */
 .stats {
-  display: flex; justify-content: space-between; align-items: center; gap: 18px;
-  padding: 18px 3% 0; border: 0; background: none; color: var(--paint-text);
+  margin-block-start: calc(-1 * var(--game-gap));
+  padding: var(--screen-inset) var(--screen-inset) 0;
+  border: 0; background: none; color: var(--paint-text);
 }
-.place { color: var(--paint-gold); }
-.place h2 { margin: 0; font: 700 clamp(16px, 2vw, 24px)/1.1 var(--paint-display-font); }
-.place-copy { min-width: 0; }
-#altitude { color: var(--paint-text-muted); font: 400 12px system-ui; white-space: nowrap; }
-.place-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
-#step-count { margin: 0; color: var(--paint-text); font: 700 14px/1.25 system-ui; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#altitude,#step-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hand-heading h2 { font: 700 clamp(20px,2.1vw,32px)/1.1 var(--paint-display-font); }
 .climb-hud {
   display: grid; grid-template-columns: auto auto minmax(108px, 1fr); gap: 22px; align-items: start; padding: 10px 20px;
+  max-width: 950px; margin-inline: auto;
   background: var(--paint-plate); border: 1px solid var(--paint-edge);
   border-radius: var(--paint-plate-radius); box-shadow: var(--paint-plate-shadow);
 }
@@ -513,8 +529,6 @@ body { min-height: 100vh; background: var(--shell-bg); }
   .climb-hud { padding: 9px; gap: 10px; }
 }
 @media (max-width: 640px) {
-  .stats { display: grid; padding: 11px 11px 0; gap: 9px; }
-  .place { font-size: 12px; }
   .climb-hud { grid-template-columns: 1fr 1.2fr 1.3fr; gap: 6px; }
   .dock { grid-template-columns: minmax(0,1fr); margin: 3px 8px 0; gap: 6px; }
   .hand-heading :is(.eyebrow,h2) { display: none; }
@@ -576,7 +590,7 @@ button.trail .trail-name { padding-block-end: 2px; border-block-end: 1px solid v
 .card-highlight { color: var(--paint-aqua); font-weight: 750; }
 .card-cost { border-top: 1px solid var(--paint-edge); padding-block: 2px; }
 .catalogue,.expedition-screen {
-  min-width: 0; padding: clamp(20px,3vw,50px); border-radius: 0 0 var(--paint-frame-radius) var(--paint-frame-radius);
+  min-width: 0; padding: var(--screen-inset); border-radius: 0 0 var(--paint-frame-radius) var(--paint-frame-radius);
   background: var(--page-bg); color: var(--paint-text);
 }
 .catalogue-filters { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 20px; }
@@ -601,9 +615,9 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .screen-heading { display: flex; align-items: center; gap: 12px; }
 .screen-heading > svg { flex: none; width: 47px; height: 47px; padding: 11px;
   color: var(--paint-gold); background: var(--header-bg); border: 1px solid currentColor; border-radius: 50%; }
-.expedition-heading h2 { margin: 0; color: var(--section-title);
-  font: 700 clamp(32px,3.1vw,53px)/1.04 var(--paint-display-font); }
-.expedition-heading p { margin: 8px 0 0; color: var(--paint-text-muted); }
+.expedition-heading h2 { flex: 1; min-width: 0; margin: 0; color: var(--section-title);
+  font: 700 clamp(30px,3.1vw,53px)/1.04 var(--paint-display-font); }
+.expedition-heading p { margin: 8px 0 0; color: var(--paint-text-muted); font-size: 14px; line-height: 1.3; }
 .expedition-layout,.expedition-stack,.expedition-lessons { display: grid; gap: 16px; min-width: 0; }
 .expedition-layout { align-items: start; }
 .expedition-plate,.expedition-screen .leaderboard { min-width: 0; margin: 0; padding: 12px;
@@ -627,12 +641,12 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .expedition-screen .leaderboard tbody tr { background: var(--paint-plate); }
 .expedition-screen .leaderboard td:first-child { border-start-start-radius: 8px; border-end-start-radius: 8px; }
 .expedition-screen .leaderboard td:last-child { border-start-end-radius: 8px; border-end-end-radius: 8px; }
-.expedition-screen .leaderboard :is(th, td) { overflow-wrap: anywhere; }
-.expedition-screen .leaderboard :is(th, td):not(:nth-child(2)) { text-align: right; }
+.expedition-screen .leaderboard :is(th, td) { text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
+.expedition-screen .leaderboard td { font-variant-numeric: tabular-nums; }
 .expedition-screen .leaderboard th:first-child { width: 12%; }
 .expedition-screen .leaderboard th:nth-child(2) { width: 29%; }
 .rank-short { display: none; }
-.expedition-screen .leaderboard th { white-space: nowrap; }
+.expedition-screen .leaderboard th { white-space: nowrap; font-size: clamp(13px, 1.35vw, 16px); }
 @media (width >= 1024px) {
   .expedition-screen .leaderboard th:first-child { width: 9%; }
   .expedition-screen .leaderboard th:nth-child(2) { width: 22%; }
@@ -647,7 +661,6 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .leaderboard tr:first-child td { border-bottom-color: var(--paint-gold); background: color-mix(in srgb,var(--paint-gold) 22%,var(--paint-text-plate)); }
 #board-rows td:first-child { font-weight: 750; color: var(--paint-gold); }
 .leaderboard .current-player td { border-bottom-color: var(--paint-aqua); }
-.expedition-screen .leaderboard :is(th, td):nth-child(2) { text-align: center; }
 .expedition-screen .leaderboard .flag-icon { display: block; margin: 0 auto 4px; }
 .leader-identity > * { display: block; overflow-wrap: anywhere; }
 .leader-identity > span { font-size: 12px; }
@@ -695,32 +708,20 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .expedition-lessons article { overflow: hidden; padding: 0 0 18px; }
 .expedition-lessons img { width: 100%; aspect-ratio: 2.1; object-fit: cover; border-bottom: 1px solid var(--paint-gold); }
 .expedition-lessons article > :not(img) { margin: 14px 16px 0; }
-.risk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 3ch; align-items: center; gap: 5px;
-  padding-block: 4px; border-top: 1px solid var(--paint-edge); font-size: 13px; }
-.risk-row strong { text-align: end; font-variant-numeric: tabular-nums; }
-.risk-faces { display: flex; gap: 2px; }
-.risk-faces svg { width: clamp(16px, 1.3vw, 19px); aspect-ratio: 1; border-radius: 3px;
-  fill: var(--paint-text-plate); background: color-mix(in srgb, var(--paint-text-muted) 65%, var(--paint-text-plate)); }
-.risk-faces .slide-face { border-radius: 0; background: var(--paint-gold); fill: var(--paint-text-plate); }
-@media (forced-colors: active) {
-  .risk-faces svg { forced-color-adjust: none; fill: CanvasText; background: Canvas; }
-  .risk-faces .slide-face { fill: HighlightText; background: Highlight; }
-}
-.guide-notes,.guide-actions,.full-rules,.real-chirripo { margin-top: 16px; }
+.guide-notes,.full-rules,.real-chirripo { margin-top: 16px; }
 .guide-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 18px; }
 .guide-notes div { display: flex; align-items: center; gap: 12px; }
 .guide-notes p { margin: 0; }
 .guide-notes svg { flex: none; width: 22px; height: 22px; color: var(--paint-gold); }
-.guide-actions button,.summit-actions button,.hand-controls button {
+.summit-actions button,.hand-controls button {
   --depth: 0px; background: var(--button-bg); color: var(--paint-text);
   border: 1px solid var(--button-edge); box-shadow: var(--button-shadow);
   font: 700 16px var(--paint-display-font);
 }
-.guide-actions .connect,#next-climb:not(:disabled) {
+#next-climb:not(:disabled) {
   background: var(--primary-bg); color: white; border-color: #73dce8; box-shadow: var(--primary-shadow);
 }
 .hand-controls button:disabled { border-style: dashed; color: var(--paint-text-muted); }
-.guide-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: end; }
 .full-rules summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
 .full-rules table { width: 100%; margin-block: 8px; border-collapse: collapse; table-layout: fixed; overflow-wrap: anywhere; }
 .full-rules :is(th, td) { padding: 6px 4px; border-bottom: 1px solid var(--paint-edge); text-align: start; }
@@ -745,14 +746,10 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
   .real-chirripo .source-links { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
-  .catalogue,.expedition-screen { padding: 18px 12px; }
   .catalogue-cards { gap: 8px; }
   .catalogue-shelf { padding: 8px 6px 10px; }
   .catalogue-filters { margin-bottom: 10px; }
-  .expedition-heading { padding-bottom: 15px; margin-bottom: 15px; }
-  .expedition-heading h2 { font-size: 29px; letter-spacing: -.025em; }
-  #catalogue-title,#title-ranking { font-size: clamp(21px,7vw,29px); }
-  .expedition-heading p,.expedition-lessons p { font-size: 14px; }
+  .expedition-lessons p { font-size: 14px; }
   .guide-notes { grid-template-columns: 1fr; gap: 10px; padding: 12px; font-size: 14px; }
 }
 @media (width < 500px) {
@@ -760,8 +757,6 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
   .expedition-screen .leaderboard th { font-size: 11px; }
   .expedition-screen .leaderboard :is(th, td) { padding-inline: 2px; }
   .expedition-screen .leaderboard td { font-size: 12px; }
-  .expedition-screen .leaderboard :is(th, td):last-child { padding-inline-end: 5px; }
-  .screen-heading > svg { width: 36px; height: 36px; padding: 8px; }
   .profile-identity > img { width: 48px; height: 48px; }
   .profile-identity { --profile-name-size: 16px; }
   #profile-banner { --profile-banner-width: 42px; }
@@ -912,20 +907,24 @@ dialog#panel-summit {
 .wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .wallet button { padding: 6px 10px; }
 @media (max-width: 680px) {
-  .game { gap: 8px; }
+  .game { --game-gap: 8px; --screen-inset: 12px; }
+  .catalogue,.expedition-screen { padding-block-end: 18px; }
+  .expedition-heading { padding-bottom: 8px; margin-bottom: 8px; }
+  .expedition-heading h2 { font-size: clamp(19px, 6vw, 29px); letter-spacing: -.025em; }
+  .expedition-heading p { min-block-size: 2lh; margin-block-start: 4px; }
+  .screen-heading > svg { width: 36px; height: 36px; padding: 8px; }
   .top { grid-template-columns: minmax(0, 1fr) auto; }
   .top > .brand { grid-area: 1 / 1; }
   .top > .session { grid-area: 1 / 2; }
   .top > .menu { grid-area: 2 / 1 / 3 / -1; justify-self: stretch; }
-  .stats { grid-template-columns: minmax(0,1fr); }
   .dock { padding: 13px 8px; }
   dialog { width: 100%; max-width: none; margin: auto 0 0; max-height: 90svh; border-radius: 14px 14px 0 0; }
 }
 @media (max-width: 350px) {
   .top { padding-inline: 7px; }
-  .menu button { padding-inline: 0; }
-
-
+  .menu button { padding-inline: 0; font-size: 11px; }
+  /* The longest camp name can wrap without shifting the icon or rule. */
+  .expedition-heading h2 { display: grid; align-items: center; min-block-size: 2lh; font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -943,7 +942,7 @@ dialog#panel-summit {
 @media (min-width: 1024px) { .session #abandon { padding-inline: 8px; } }
 @media (max-width: 1023px) { #abandon span { display: none; } }
 .bonus { white-space: nowrap; }
-#towards { color: var(--paint-gold); font-size: 12px; }
+#towards { color: var(--paint-gold); }
 [data-stop] { cursor: pointer; }
 .route-stop-target { fill: transparent; stroke: transparent; }
 [data-stop]:is(:hover,:focus-visible) .route-stop-target { stroke: var(--paint-gold); stroke-width: 2px; }
