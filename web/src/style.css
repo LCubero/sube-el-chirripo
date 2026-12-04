@@ -195,7 +195,7 @@ button.trail {
 .flag-options label { display: flex; gap: 6px; align-items: center; padding: 4px 8px; }
 .flag-options input { margin: 0; accent-color: var(--accent); }
 img.flag-icon { display: inline-block; width: 24px; height: 34px; object-fit: contain; flex: none; vertical-align: middle; }
-#save-flag { margin-top: 12px; padding: 8px 16px; font-weight: 650; }
+#save-flag { margin-top: 12px; padding: 8px 16px; font: 700 15px/1.2 var(--paint-display-font); }
 .leaderboard { margin-block: 16px; padding: 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
 .leaderboard table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 8px; text-align: center; font-variant-numeric: tabular-nums; }
 .leaderboard :is(th, td) { padding: 6px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -646,11 +646,13 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .leader-identity > span { font-size: 12px; }
 .leader-nick { font-family: var(--paint-display-font); }
 .leader-identity .leader-nick { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-.passport { display: grid; gap: 16px; padding: 24px 16px; }
-.profile-identity > img { width: 92px; height: 92px; margin: 0;
-  border: 2px solid var(--paint-gold); border-radius: 50%; }
-.passport .nick-form { display: grid; gap: 8px; }
-.passport .nick-fields,.passport #nick-hint { grid-column: 1; }
+.expedition-plate.passport { display: grid; gap: 16px; padding: 16px; background: var(--paint-text-plate); color: var(--paint-text); }
+.profile-identity > img { width: 72px; height: 72px; margin: 0;
+  border: 2px solid var(--paint-gold); border-radius: 50%; box-shadow: 0 0 0 3px var(--paint-edge); }
+.passport .nick-form { display: grid; gap: 8px; padding-block-start: 16px; border-block-start: 1px solid var(--paint-edge); }
+.passport h3, .passport p { margin: 0; }
+#expedition-connect-note { display: grid; gap: 8px; font-size: 14px; }
+#expedition-connect-note h3 { font: 700 22px var(--paint-display-font); color: var(--paint-gold); }
 .expedition-plate .picker { color: inherit; margin: 0; }
 .expedition-plate .picker legend { color: var(--paint-gold); font: 700 22px var(--paint-display-font); }
 .expedition-plate .flag-options { gap: 8px; }
@@ -732,11 +734,9 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
   .expedition-screen .leaderboard td { font-size: 12px; }
   .expedition-screen .leaderboard :is(th, td):last-child { padding-inline-end: 5px; }
   .screen-heading > svg { width: 36px; height: 36px; padding: 8px; }
-  .passport { padding: 12px; }
   .profile-identity > img { width: 48px; height: 48px; }
   .profile-identity { --profile-name-size: 16px; }
   #profile-banner { --profile-banner-width: 42px; }
-  .passport .nick-fields { grid-template-columns: minmax(0, 1fr); }
   .expedition-lessons img { float: inline-end; width: 70px; height: 54px; margin-inline-start: 8px; }
 }
 
@@ -847,13 +847,18 @@ dialog#panel-summit {
   .player-stats > div { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px; }
   .player-stats dd { text-align: right; }
 }
-.nick-form .nick-fields, #nick-hint { grid-column: 2 / -1; }
-.nick-fields { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
-.nick-fields input { min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--muted, var(--ink)); border-radius: 6px;
-  background: var(--panel); color: var(--ink); font: inherit; }
-.nick-fields input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.nick-fields input[aria-invalid="true"] { border-color: var(--danger); }
-#nick-hint { min-height: 2.5em; }
+.nick-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; }
+#nick-count { font-size: 13px; font-variant-numeric: tabular-nums; }
+#nick-help, #nick-hint { font-size: 13px; line-height: 1.4; }
+#nick { min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--paint-aqua); border-radius: 12px;
+  background: var(--paint-text-plate); color: var(--paint-text); font: inherit; }
+#nick:focus-visible { outline: 2px solid var(--paint-aqua); outline-offset: 2px; }
+#nick[aria-invalid="true"] { border-color: var(--danger); }
+#nick[aria-invalid="true"] + #nick-hint { color: var(--danger); }
+#nick-hint { min-height: 2.8em; }
+.nick-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.nick-actions button { min-height: 44px; padding-inline: 12px; font: 700 15px/1.2 var(--paint-display-font); }
+#save-nick:not(:disabled) { --face: var(--paint-aqua); --face-end: color-mix(in srgb, var(--paint-aqua) 92%, var(--paint-text)); --control-ink: var(--paint-text-plate); }
 .player-stats dd { font-size: 20px; font-weight: 800; color: var(--accent); }
 @media (width < 1024px) {
   .climb-record .stat-icon { display: none; }
@@ -898,8 +903,7 @@ dialog#panel-summit {
 .route-stop-target { fill: transparent; stroke: transparent; }
 [data-stop]:is(:hover,:focus-visible) .route-stop-target { stroke: var(--paint-gold); stroke-width: 2px; }
 .profile-identity { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
-  gap: 8px; padding: 8px; background: var(--paint-text-plate); border: 1px solid var(--paint-edge);
-  border-radius: var(--paint-plate-radius); }
+  gap: 12px; padding: 4px; }
 #profile-name { font: 700 var(--profile-name-size, clamp(18px,2vw,30px))/1.2 var(--paint-display-font); overflow-wrap: anywhere; }
 @media (max-width: 350px) {
   .profile-identity { grid-template-columns: repeat(2, minmax(0, 1fr)); text-align: center; }

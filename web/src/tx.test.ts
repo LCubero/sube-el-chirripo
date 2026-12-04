@@ -224,16 +224,31 @@ describe('write controls', () => {
     }));
 
   it('submits one nickname write only after ASCII validation', () =>
-    withWriteControls(async ({ node, player, act, flush }) => {
+    withWriteControls(async ({ node, player, stats, act, flush }) => {
       const profile = node('panel-statistics');
       profile.hidden = false;
+      expect(node('save-nick').disabled).toBe(true);
+      node('nick').value = '  ab  ';
+      node('nick').fire('input');
+      expect(node('nick-count').textContent).toBe('2/16');
+      expect(node('nick-hint').textContent).toContain('al menos 3');
+      node('nick').value = 'a'.repeat(17);
+      node('nick').fire('input');
+      expect(node('nick-hint').textContent).toContain('máximo 16');
       node('nick').value = 'Inválido';
+      node('nick').fire('input');
       node('nick-form').fire('submit');
       await flush();
       expect(act).not.toHaveBeenCalled();
-      expect(node('nick-hint').textContent).toContain('ASCII');
+      expect(node('nick-hint').textContent).toContain('sin tildes');
+      node('cancel-nick').fire();
+      expect(node('nick').value).toBe(stats.nick ?? '');
+      expect(node('save-nick').disabled).toBe(true);
       expect(profile.hidden).toBe(false);
       node('nick').value = '  Pura Vida_5  ';
+      node('nick').fire('input');
+      expect(node('nick-count').textContent).toBe('11/16');
+      expect(node('save-nick').disabled).toBe(false);
       node('nick-form').fire('submit');
       await flush();
       expect(act).toHaveBeenCalledExactlyOnceWith({ method: 'set_nick', player, nick: 'Pura Vida_5' }, expect.any(Function));
@@ -281,11 +296,12 @@ describe('write controls', () => {
       await flush();
       expect(wallet.attributes.get('aria-label')).toBe('Desconectar');
       expect(node('address').hidden).toBe(false);
-      expect(node('intro').hidden).toBe(true);
+      expect(node('intro').hidden).toBe(false);
     }));
 
   it('returns to connected Inicio when the summit is dismissed', () =>
     withWriteControls(async ({ node, trail, stats, getStats, act, flush }) => {
+      node('intro-play').fire();
       getStats.mockResolvedValue({ ...stats, camp: 11, expires_ledger: 720 });
       node('refresh').fire();
       await flush();

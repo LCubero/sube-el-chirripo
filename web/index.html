@@ -169,8 +169,17 @@
 </tr></thead><tbody id="board-rows"></tbody></table>
 </div></div></section>
 <section id="panel-statistics" class="expedition-screen" aria-labelledby="title-statistics" hidden>
-<header class="expedition-heading"><div class="screen-heading"><svg aria-hidden="true"><use href="#i-flag"/></svg><h2 id="title-statistics" tabindex="-1" data-msg="expedition"></h2></div><p id="expedition-connect-note" data-msg="expeditionDetail"></p></header>
-<div class="expedition-layout"><div class="expedition-plate passport"><div id="profile-identity" class="profile-identity" hidden><img data-expedition-art="avatar" alt=""><strong id="profile-name"></strong><div id="profile-banner"></div></div><form id="nick-form" class="nick-form"><div class="preference-copy"><label for="nick" data-msg="nick"></label><p data-msg="nickHelp"></p></div><div class="nick-fields"><input id="nick" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nick-hint" disabled><button id="save-nick" type="submit" data-msg="saveNick" disabled></button></div><p class="note" id="nick-hint" aria-live="polite"></p></form></div>
+<header class="expedition-heading"><div class="screen-heading"><svg aria-hidden="true"><use href="#i-flag"/></svg><h2 id="title-statistics" tabindex="-1" data-msg="expedition"></h2></div></header>
+<div class="expedition-layout"><div class="expedition-plate passport">
+<div id="profile-identity" class="profile-identity" hidden><img data-expedition-art="avatar" alt=""><h3 id="profile-name"></h3><div id="profile-banner"></div></div>
+<div id="expedition-connect-note"><h3 data-msg="passportGuest"></h3><p data-msg="expeditionDetail"></p></div>
+<form id="nick-form" class="nick-form" hidden>
+<div class="nick-label"><label for="nick" data-msg="nick"></label><span id="nick-count"></span></div>
+<p id="nick-help" data-msg="nickHelp"></p>
+<input id="nick" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nick-help nick-hint nick-count" disabled>
+<p id="nick-hint" aria-live="polite"></p>
+<div class="nick-actions"><button id="save-nick" type="submit" data-msg="saveNick" disabled></button><button id="cancel-nick" type="button" data-msg="cancelNick" disabled></button></div>
+</form></div>
 <div class="expedition-stack">
 <div class="expedition-plate"><dl class="profile-totals"><div><dt><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="summits"></span></dt><dd id="stat-flags"></dd></div><div><dt><svg aria-hidden="true"><use href="#i-bird"/></svg><span data-msg="statBirds"></span></dt><dd id="stat-quetzals"></dd></div><div><dt><svg aria-hidden="true"><use href="#i-trophy"/></svg><span data-msg="statBest"></span></dt><dd id="stat-best"></dd></div></dl></div>
 <div class="expedition-plate"><fieldset class="picker" id="picker" disabled><legend data-msg="yourFlag"></legend><div id="flag-options" class="flag-options"></div><button type="button" class="icon-action" id="save-flag"><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="saveFlag"></span></button></fieldset></div>

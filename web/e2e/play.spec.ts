@@ -85,6 +85,8 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await intro.getByRole('button', { name: 'Conectar Varial' }).click();
     } else {
       await page.locator('#header-wallet').click();
+      await expect(intro).toBeVisible();
+      await navigate('game');
     }
     await expect(intro).toBeHidden();
     await expect(banner).toHaveText('Billetera conectada.');
@@ -275,7 +277,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const nick = `QA ${Date.now().toString(36)}`;
       const before = submissions.attempted;
       await page.locator('#nick').fill('Ñandú');
-      await page.locator('#save-nick').click();
+      await expect(page.locator('#save-nick')).toBeDisabled();
       await expect(page.locator('#nick')).toHaveAttribute('aria-invalid', 'true');
       expect(submissions.attempted).toBe(before);
       await page.locator('#nick').fill(`  ${nick}  `);
@@ -396,7 +398,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await expect(logout).toHaveAccessibleName('Desconectar');
       const beforeLogout = submissions.attempted;
       await logout.click();
-      await expect(intro).toBeVisible();
+      await expect(page.locator('.menu [data-destination="game"]')).toHaveAttribute('aria-current', 'page');
       await expect(logout).toHaveAccessibleName('Conectar');
       expect(submissions.attempted).toBe(beforeLogout);
     });

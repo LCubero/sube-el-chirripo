@@ -186,12 +186,26 @@ const picker = el<HTMLFieldSetElement>('picker');
 const saveFlag = el<HTMLButtonElement>('save-flag');
 const nickInput = el<HTMLInputElement>('nick');
 const saveNick = el<HTMLButtonElement>('save-nick');
+const cancelNick = el<HTMLButtonElement>('cancel-nick');
+const nickForm = el<HTMLFormElement>('nick-form');
 let nickEdited = false;
-let nickInvalid = false;
 let confirmedNick: string | undefined;
-function showNickHint() {
-  el('nick-hint').textContent = t(nickInvalid ? 'invalidNick' : 'nickRules');
-  nickInput.setAttribute('aria-invalid', String(nickInvalid));
+const savedNick = () => confirmedNick ?? lastStats?.nick ?? '';
+function syncNickEditor() {
+  nickForm.hidden = !player;
+  nickInput.disabled = pending || !player || !testnet || !lastStats;
+  if (!nickEdited) nickInput.value = savedNick();
+  const draft = nickInput.value;
+  const length = draft.replace(/^ +| +$/g, '').length;
+  const validNick = validateNick(draft);
+  const invalid = nickEdited && validNick === null;
+  const hint = !invalid ? 'nickRules' : /[^A-Za-z0-9 _-]/.test(draft) ? 'invalidNick' : length < 3 ? 'nickShort' : 'nickLong';
+  const feedback = el('nick-hint');
+  if (feedback.textContent !== t(hint)) feedback.textContent = t(hint);
+  el('nick-count').textContent = `${length}/16`;
+  nickInput.setAttribute('aria-invalid', String(invalid));
+  saveNick.disabled = nickInput.disabled || validNick === null || validNick === savedNick();
+  cancelNick.disabled = nickInput.disabled || !nickEdited;
 }
 const flagInputs = flagNames.map((name, style) => {
   const label = document.createElement('label');
@@ -229,7 +243,6 @@ function updateCopy() {
   showSoundPreference();
   showMotionPreference();
   for (const lang of ['es', 'en'] as const) el('lang-' + lang).setAttribute('aria-pressed', String(locale === lang));
-  showNickHint();
   el('rule-rows').replaceChildren(...trails.map((trail, id) => {
     const row = document.createElement('tr');
     const header = document.createElement('th');
@@ -387,8 +400,7 @@ function syncControls() {
     button.classList.toggle('picked', pending && picked === card);
   }
   showSelection();
-  nickInput.disabled = saveNick.disabled = pending || !player || !testnet || !lastStats;
-  if (!nickEdited) nickInput.value = confirmedNick ?? lastStats?.nick ?? '';
+  syncNickEditor();
   picker.disabled = pending || !player || !testnet;
   const selected = flagDraft ?? savedStyle();
   flagInputs.forEach((radio, style) => { radio.checked = style === selected; });
@@ -622,27 +634,25 @@ async function toggleWallet(origin: HTMLButtonElement) {
         expiryNotice = false;
         flagDraft = confirmedFlag = undefined;
         confirmedNick = undefined;
-        nickEdited = nickInvalid = false;
-        showNickHint();
+        nickEdited = false;
         uncertain = undefined;
         showStats();
         showBoard();
-        showScreen('home');
         setMessage('disconnected');
-        introConnect.focus();
         return;
       }
       player = await connectWallet();
       if (!player) {
-        showScreen('home');
         install.hidden = false;
         setMessage('missing');
         return;
       }
-      showScreen('game');
       setMessage('connected');
       syncControls();
-      if (fromIntro) el('game-title').focus();
+      if (fromIntro && screen === 'home') {
+        showScreen('game');
+        el('game-title').focus();
+      }
       await refreshPlayer(player);
     } catch (error) {
       setMessage(error instanceof WalletError ? error.key : 'walletFailed');
@@ -906,27 +916,24 @@ saveFlag.addEventListener('click', () => {
 
 function confirmNick(nick: string) {
   confirmedNick = nick;
-  nickEdited = nickInvalid = false;
-  showNickHint();
+  nickEdited = false;
   setMessage('nickSaved');
   syncControls();
 }
 
 nickInput.addEventListener('input', () => {
   nickEdited = true;
-  nickInvalid = false;
-  showNickHint();
+  syncNickEditor();
 });
-el('nick-form').addEventListener('submit', event => {
+cancelNick.addEventListener('click', () => {
+  nickEdited = false;
+  syncNickEditor();
+  nickInput.focus();
+});
+nickForm.addEventListener('submit', event => {
   event.preventDefault();
-  if (saveNick.disabled) return;
   const nick = validateNick(nickInput.value);
-  if (nick === null) {
-    nickInvalid = true;
-    showNickHint();
-    nickInput.focus();
-    return;
-  }
+  if (saveNick.disabled || nick === null || nick === savedNick()) return;
   showScreen('game');
   el('game-title').focus();
   void runAction(player => ({ method: 'set_nick', player, nick }));
