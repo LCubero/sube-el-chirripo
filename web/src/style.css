@@ -709,7 +709,8 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .expedition-lessons img { width: 100%; aspect-ratio: 2.1; object-fit: cover; border-bottom: 1px solid var(--paint-gold); }
 .expedition-lessons article > :not(img) { margin: 14px 16px 0; }
 .guide-notes,.full-rules,.real-chirripo { margin-top: 16px; }
-.guide-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 18px; }
+.guide-notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 18px; }
+@media (max-width: 1023px) { .guide-notes { grid-template-columns: 1fr; gap: 12px; } }
 .guide-notes div { display: flex; align-items: center; gap: 12px; }
 .guide-notes p { margin: 0; }
 .guide-notes svg { flex: none; width: 22px; height: 22px; color: var(--paint-gold); }
