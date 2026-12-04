@@ -206,20 +206,31 @@
 <section id="panel-help" class="expedition-screen" aria-labelledby="title-help" hidden>
 <header class="expedition-heading"><div class="screen-heading"><svg aria-hidden="true"><use href="#ref-book"/></svg><h2 id="title-help" tabindex="-1" data-msg="guideTitle"></h2></div><p data-msg="goal"></p></header>
 <div class="expedition-lessons">
-<article class="expedition-plate"><img data-expedition-art="dice" alt=""><h3 data-msg="trailLesson"></h3><p data-msg="trailLessonCopy"></p></article>
-<article class="expedition-plate"><img data-expedition-art="rocks" alt=""><h3 data-msg="riskLesson"></h3><p data-msg="riskLessonCopy"></p></article>
-<article class="expedition-plate"><img data-expedition-art="feathers" alt=""><h3 data-msg="bonusLesson"></h3><p data-msg="bonusLessonCopy"></p></article>
+<article class="expedition-plate"><img data-expedition-art="guide-trails" alt=""><h3 data-msg="trailLesson"></h3><p data-msg="trailLessonCopy"></p></article>
+<article class="expedition-plate"><img data-expedition-art="guide-risk" alt=""><h3 data-msg="riskLesson"></h3><p data-msg="riskLessonCopy"></p><div class="risk-key" id="guide-risk-key"></div></article>
+<article class="expedition-plate"><img data-expedition-art="guide-support" alt=""><h3 data-msg="bonusLesson"></h3><p data-msg="bonusLessonCopy"></p></article>
 </div>
 <div class="expedition-plate guide-notes"><div><svg aria-hidden="true"><use href="#i-clock"/></svg><p data-msg="expiry"></p></div><div><svg aria-hidden="true"><use href="#ref-book"/></svg><p data-msg="eraseNote"></p></div></div>
 <div class="guide-actions"><button type="button" data-destination="cards" data-msg="viewCards"></button><button class="connect" type="button" data-destination="game" data-msg="goToGame"></button></div>
 <details class="expedition-plate full-rules"><summary data-msg="fullRules"></summary>
 <p data-msg="goal"></p><table><thead><tr><th scope="col" data-msg="trail"></th><th scope="col" data-msg="gain"></th><th scope="col" data-msg="risk"></th><th scope="col" data-msg="effect"></th></tr></thead><tbody id="rule-rows"></tbody></table><p data-msg="expiry"></p><p data-msg="recordRule"></p><p data-msg="boardRule"></p><p data-msg="flagRule"></p><p data-msg="quetzalRule"></p><p class="note" data-msg="random"></p><p data-msg="handRules"></p><p data-msg="bonusRules"></p><p data-msg="abandonExplain"></p>
 </details>
-<article class="expedition-plate real-chirripo"><img data-expedition-art="hiker" alt=""><h3><svg aria-hidden="true"><use href="#ref-peak"/></svg> <span data-msg="realChirripo"></span></h3>
-<ul><li data-msg="chirripoFact1"></li><li data-msg="chirripoFact2"></li><li data-msg="chirripoFact3"></li><li data-msg="chirripoFact4"></li><li data-msg="chirripoFact5"></li></ul>
+<article class="expedition-plate real-chirripo">
+<img data-expedition-art="guide-landscape" alt="">
+<div class="guide-fact-copy">
+<h3><svg aria-hidden="true"><use href="#ref-peak"/></svg> <span data-msg="realChirripo"></span></h3>
+<p data-msg="realIntro"></p>
+<dl class="field-distances">
+<div><dt data-msg="realFirstLeg"></dt><dd data-msg="realFirstDistance"></dd></div>
+<div><dt data-msg="realSecondLeg"></dt><dd data-msg="realSecondDistance"></dd></div>
+<div><dt data-msg="realTotalLeg"></dt><dd data-msg="realTotalDistance"></dd></div>
+</dl>
+<p data-msg="realGameNote"></p>
+</div>
 <div class="source-links"><strong data-msg="sources"></strong>
-<a href="https://jameskaiser.com/costa-rica-guide/hiking-chirripo/" target="_blank" rel="noopener noreferrer">James Kaiser</a>
-<a href="https://es.wikipedia.org/wiki/Parque_nacional_Chirrip%C3%B3" target="_blank" rel="noopener noreferrer">Wikipedia</a></div>
+<a href="https://sinac.go.cr/ES/ac/aclap/pnch/Paginas/default.aspx" target="_blank" rel="noopener noreferrer" data-msg="realSinac"></a>
+<a href="https://www.visitcostarica.com/sites/default/files/legacy/pdf/5_PN%20Chirripo.pdf" target="_blank" rel="noopener noreferrer" data-msg="realIct"></a>
+<a href="https://jameskaiser.com/costa-rica-guide/hiking-chirripo/" target="_blank" rel="noopener noreferrer" data-msg="realKaiser"></a></div>
 </article></section>
 </main>
 <footer class="homefoot"><span data-msg="footer"></span></footer></div>

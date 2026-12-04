@@ -241,6 +241,41 @@ const txSteps: readonly TxStep[] = ['preparing', 'signature', 'sending', 'confir
 const statusIcons = { info: 'info', danger: 'alert', safe: 'check', signing: 'clock', summit: 'flag' };
 const shorten = (address: string) => address.slice(0, 4) + '…' + address.slice(-4);
 
+const diePips = [
+  [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8],
+];
+const svgNs = 'http://www.w3.org/2000/svg';
+
+function renderGuideRisk() {
+  el('guide-risk-key').replaceChildren(...trails.map(trail => {
+    const slides = diePips.length / trail.denominator;
+    const row = document.createElement('div');
+    row.className = 'risk-row';
+    const label = document.createElement('span');
+    label.textContent = t(trail.name);
+    const faces = document.createElement('span');
+    faces.className = 'risk-faces';
+    faces.setAttribute('aria-hidden', 'true');
+    for (const [i, pips] of diePips.entries()) {
+      const die = document.createElementNS(svgNs, 'svg');
+      die.setAttribute('viewBox', '0 0 18 18');
+      die.classList.toggle('slide-face', i < slides);
+      for (const pip of pips) {
+        const dot = document.createElementNS(svgNs, 'circle');
+        dot.setAttribute('cx', String(4 + 5 * (pip % 3)));
+        dot.setAttribute('cy', String(4 + 5 * Math.floor(pip / 3)));
+        dot.setAttribute('r', '1.4');
+        die.append(dot);
+      }
+      faces.append(die);
+    }
+    const fraction = document.createElement('strong');
+    fraction.textContent = `${slides}/${diePips.length}`;
+    row.append(label, faces, fraction);
+    return row;
+  }));
+}
+
 function updateCopy() {
   document.documentElement.lang = locale;
   document.documentElement.dataset.theme = theme;
@@ -257,6 +292,7 @@ function updateCopy() {
   showSoundPreference();
   showMotionPreference();
   for (const lang of ['es', 'en'] as const) el('lang-' + lang).setAttribute('aria-pressed', String(locale === lang));
+  renderGuideRisk();
   el('rule-rows').replaceChildren(...trails.map((trail, id) => {
     const row = document.createElement('tr');
     const header = document.createElement('th');
