@@ -35,6 +35,7 @@ const d = [start, ...legs].join(' ');
 const path = add(route, 'path', { d, 'data-trail-path': '', class: 'route-underlay' });
 setRouteDistances(path, start, legs);
 add(route, 'path', { d, class: 'route-line' });
+const walkedEdge = add(route, 'path', { d, class: 'route-walked-edge' });
 const progress = add(route, 'path', { d, class: 'route-progress' });
 const stops = add(route, 'g', {});
 let previous = '';
@@ -60,9 +61,12 @@ function draw() {
   previous = key;
   const unit = 1000 / width;
   const distance = distanceAtStep(path, step);
-  progress.setAttribute('stroke-dasharray', `${distance} ${path.getTotalLength()}`);
-  progress.setAttribute('stroke-width', String(2.5 * unit));
-  progress.setAttribute('visibility', step > 0 ? 'visible' : 'hidden');
+  // Keep dash lengths in atlas units; convert only the stroke widths to screen pixels.
+  for (const [stroke, pixels] of [[walkedEdge, 6], [progress, 4]] as const) {
+    stroke.setAttribute('stroke-dasharray', `${distance} ${path.getTotalLength()}`);
+    stroke.setAttribute('stroke-width', String(pixels * unit));
+    stroke.setAttribute('visibility', step > 0 ? 'visible' : 'hidden');
+  }
   const focusedStop = document.activeElement?.getAttribute('data-stop');
   stops.replaceChildren();
 

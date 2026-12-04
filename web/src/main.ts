@@ -310,7 +310,7 @@ function showCardCopy() {
   for (const [id, button] of buttons.entries()) renderFace(button, id, lastStats?.guide, lastStats?.bootsRemaining);
   for (const { entry, button } of catalogueButtons) {
     if (entry !== 'back') renderFace(button, entry);
-    else button.textContent = t('cardBack');
+    else button.setAttribute('aria-label', t('cardBack'));
   }
   showCardDetail();
 }
