@@ -285,13 +285,14 @@ function renderFace(face: HTMLElement, id: number, guide = false, boots = 0) {
     return node;
   };
   const art = span('trail-art');
-  const badge = span('face-badge', t(isTrail(id) ? 'filterTrails' : 'filterSupport'));
+  // The painted medallion shows the type; the name stays in the accessible label only.
+  const type = t(isTrail(id) ? 'filterTrails' : 'filterSupport');
   const selected = span('face-check', '✓');
   selected.setAttribute('aria-hidden', 'true');
   const effects = span('face-effects');
   if (copy.boosted) effects.append(span('face-chip', t('bootsLabel')));
   if (copy.protected) effects.append(span('face-chip', t('guideLabel')));
-  art.append(badge, selected, effects);
+  art.append(selected, effects);
   const plate = span('face-copy');
   const lines = span('trail-mobile');
   copy.lines.forEach((value, index) => {
@@ -300,7 +301,7 @@ function renderFace(face: HTMLElement, id: number, guide = false, boots = 0) {
   });
   plate.append(span('trail-name', copy.name), lines);
   face.replaceChildren(art, plate);
-  face.setAttribute('aria-label', [badge.textContent, copy.name, ...copy.lines.map((line, index) =>
+  face.setAttribute('aria-label', [type, copy.name, ...copy.lines.map((line, index) =>
     index === 0 && copy.boosted ? t('bootsBoost', line) : line),
     ...Array.from(effects.children, chip => chip.textContent)].join(' · '));
 }

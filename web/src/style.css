@@ -511,7 +511,7 @@ body { min-height: 100vh; background: var(--shell-bg); }
   .trails { gap: 7px; }
 }
 .card-slot { display: grid; container-type: inline-size; width: 100%; min-width: 0; aspect-ratio: 128 / 187;
-  min-block-size: 212px; border-radius: 15px; background: var(--paint-text-plate); }
+  border-radius: 9%; }
 :root {
   --paint-safe-frame: #83ad69; --paint-normal-frame: #77aed9; --paint-shortcut-frame: #cf7969;
   --paint-camp-frame: #d4a762; --paint-guide-frame: #b28bd5; --paint-erase-frame: #6cac9e;
@@ -543,7 +543,6 @@ button.trail:disabled { border-color: var(--button-frame); border-style: dashed;
 button.trail .card-highlight { color: #9ffaff; }
 :root[data-theme="light"] button.trail:disabled .card-highlight { color: var(--accent); }
 .trail-name { display: block; font: 700 clamp(13px, 15cqi, 23px)/1.1 var(--paint-display-font); }
-button:is(.trail, .shelf-card).rare { box-shadow: inset 0 0 0 2px var(--paint-gold); }
 button.trail[aria-pressed="true"] { outline: 3px solid var(--paint-aqua); outline-offset: 1px; }
 button.trail:focus-visible { outline: 2px solid var(--paint-gold); outline-offset: 1px; }
 button.trail[aria-pressed="true"]:focus-visible { outline-offset: 2px; box-shadow: inset 0 0 0 3px var(--paint-aqua); }
@@ -897,28 +896,35 @@ dialog#panel-summit {
 #champion-banner .flag-icon, #profile-banner .flag-icon { width: var(--profile-banner-width, 52px); height: 42px; object-fit: contain; }
 .rank-badge { display: inline-grid; place-items: center; min-width: 2em; min-height: 2em; border-radius: 50%;
   border: 1px solid currentColor; color: var(--paint-gold); background: var(--paint-text-plate); }
+/* gpt-07 face: one painted image (frame, medallion, art, tinted panel); live copy sits on its lower panel. */
 :is(button.trail, .shelf-card:not([data-type="back"])):has(.face-copy) {
-  display: grid; grid-template-rows: minmax(0,1fr) auto; padding: 4px; gap: 0;
-  min-block-size: 212px; border: 2px solid var(--card-type); border-radius: var(--paint-frame-radius);
-  background: var(--paint-text-plate) var(--card-art) center top / 100% 119% no-repeat;
+  position: relative; display: block; padding: 0; container-type: inline-size; aspect-ratio: 128 / 187;
+  border: 2px solid transparent; border-radius: 9%; box-shadow: none; color: #fff;
+  background: var(--card-art) center / 100% 100% no-repeat border-box; filter: drop-shadow(0 4px 5px #0006);
 }
-:is(button.trail, .shelf-card) .face-copy { display: grid; grid-template-rows: auto auto; gap: 0;
-  padding: 2px 0; min-width: 0; border-radius: 5px; color: var(--paint-text);
-  background: color-mix(in srgb, var(--paint-text-plate) 88%, var(--card-type)); }
-button.trail:disabled > .face-copy { background: var(--button-muted-face); color: var(--button-muted-ink); }
-:is(button.trail, .shelf-card) .trail-name { font: 700 clamp(13px,1.6vw,22px)/max(21px, 1.15em) var(--paint-display-font); padding: 0; }
-:is(button.trail, .shelf-card) .trail-mobile { display: grid; gap: 0; grid-auto-rows: 16px; font-size: 12px; line-height: 16px; }
-:is(button.trail, .shelf-card) .card-gain { font-size: inherit; }
-:is(button.trail, .shelf-card) .card-cost { padding: 0; }
-:is(button.trail, .shelf-card) .card-highlight { color: var(--accent); }
-.trail-art { position: relative; display: flex; justify-content: center; align-items: start; }
-.face-badge, .face-chip, .face-check { display: inline-block; border-radius: 6px; color: var(--paint-text);
-  background: var(--paint-text-plate); font: 700 11px/14px system-ui; padding: 1px 4px; }
-.face-badge { margin-inline-end: auto; border: 1px solid var(--card-type); }
-.face-effects { position: absolute; inset: auto auto 4px 0; display: grid; justify-items: start; gap: 2px; }
-.face-chip, .face-check { color: var(--accent); }
-.face-check { display: none; position: absolute; inset: 22px 0 auto auto; }
-[aria-pressed="true"] .face-check { display: block; }
+:is(button.trail, .shelf-card) .face-copy { position: absolute; inset: 51% 8% 7%; display: flex; flex-direction: column;
+  justify-content: center; align-items: center; gap: 2px; min-width: 0; padding: 0; border-radius: 6px;
+  color: #fff; background: none; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+button.trail:disabled > .face-copy { inset: 51% 6% 6%; background: var(--button-muted-face); color: var(--button-muted-ink); text-shadow: none; }
+:is(button.trail, .shelf-card) .trail-name { font: 700 clamp(14px, 11.5cqi, 23px)/1.1 var(--paint-display-font); padding: 0; border: 0; }
+:is(button.trail, .shelf-card) .trail-mobile { display: flex; flex-direction: column; gap: 1px; font-size: clamp(12px, 7.5cqi, 15px); line-height: 1.15; }
+:is(button.trail, .shelf-card) .card-gain { font-size: inherit; font-weight: 700; }
+:is(button.trail, .shelf-card) .card-cost { padding: 0; border: 0; }
+:is(button.trail, .shelf-card) .card-highlight { color: #9ffaff; }
+button.trail:disabled .card-highlight { color: var(--accent); }
+.trail-art { position: absolute; inset: 0 0 49%; }
+/* Narrow phones (about 88 px cards): keep three 12 px rows inside the painted panel. */
+@container (max-width: 100px) {
+  :is(button.trail, .shelf-card) .face-copy, button.trail:disabled > .face-copy { inset: 49% 5% 5%; gap: 0; }
+  :is(button.trail, .shelf-card) .trail-name { font-size: 13px; line-height: 1.05; }
+  :is(button.trail, .shelf-card) .trail-mobile { gap: 0; font-size: 12px; line-height: 1.05; }
+  .trail-art { inset-block-end: 51%; }
+}
+.face-chip { border-radius: 6px; color: var(--accent); background: var(--paint-text-plate); font: 700 11px/14px system-ui; padding: 1px 5px; white-space: nowrap; }
+.face-effects { position: absolute; inset: auto 6% 4px; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+.face-check { display: none; position: absolute; top: 6px; right: 9%; width: 20px; height: 20px; place-items: center;
+  border-radius: 50%; background: #76f2f3; color: #163106; font: 900 12px/1 system-ui; }
+[aria-pressed="true"] .face-check { display: grid; }
 .shelf-card[data-type="back"] { min-block-size: 212px; color: white; background-size: 100% calc(100% - 22px);
   background-position: top; background-repeat: no-repeat; background-color: var(--paint-card-copy); align-content: end; display: grid; font-size: 12px; }
 button.trail:disabled:has(.face-copy) { border-color: var(--button-frame); border-style: dashed; }
