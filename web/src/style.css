@@ -284,6 +284,13 @@ body { min-height: 100vh; background: var(--shell-bg); }
 }
 .game:not(.show-intro) { background: var(--play-bg); }
 .game.show-intro { gap: 0; align-content: start; }
+.wallet-install-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 8px 16px; border-block-end: 1px solid var(--paint-edge);
+  background: var(--paint-text-plate); color: var(--paint-text); font-size: 14px; }
+.game:has(#intro:not([hidden])) .wallet-install-notice[data-origin="intro"] { display: none; }
+.wallet-install-notice p { flex: 1 1 26em; margin: 0; }
+.wallet-install-notice a { display: inline-flex; align-items: center; min-height: 44px; color: var(--paint-aqua); font-weight: 700; }
+.wallet-install-notice button { min-width: 44px; min-height: 44px; padding-inline: 12px; font: 700 15px/1.2 var(--paint-display-font); }
 .show-intro > :is(.stats, .map-space, .dock, .trailfoot) { display: none; }
 .homefoot { display: flex; justify-content: space-between; gap: 8px; margin: 17px 4px; color: var(--paint-text-muted); font-size: 13px; }
 .intro { min-width: 0; }
@@ -856,6 +863,19 @@ dialog#panel-summit {
 #nick[aria-invalid="true"] { border-color: var(--danger); }
 #nick[aria-invalid="true"] + #nick-hint { color: var(--danger); }
 #nick-hint { min-height: 2.8em; }
+.profile-status { --status-ink: var(--paint-aqua); display: grid;
+  grid-template-columns: 20px minmax(0, 1fr); align-content: center; align-items: center; gap: 0 8px;
+  min-block-size: calc(3lh + 18px); padding: 8px;
+  margin: 8px 0 0; border: 1px solid var(--paint-edge); border-radius: 12px;
+  background: var(--paint-text-plate); color: var(--paint-text); font-size: 13px; line-height: 1.4;
+  overflow-wrap: anywhere; }
+.profile-status[data-tone="safe"] { --status-ink: var(--green); }
+.profile-status[data-tone="danger"] { --status-ink: var(--danger); }
+.profile-status > :is(svg, strong) { color: var(--status-ink); }
+.profile-status > svg { width: 18px; height: 18px; justify-self: center; }
+.profile-status[data-rolling="true"] > svg { animation: die-tumble 520ms ease-in-out infinite; }
+.profile-status > p { grid-column: 2; margin: 0; }
+.passport .profile-status { margin: 0; }
 .nick-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .nick-actions button { min-height: 44px; padding-inline: 12px; font: 700 15px/1.2 var(--paint-display-font); }
 #save-nick:not(:disabled) { --face: var(--paint-aqua); --face-end: color-mix(in srgb, var(--paint-aqua) 92%, var(--paint-text)); --control-ink: var(--paint-text-plate); }

@@ -282,8 +282,9 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       expect(submissions.attempted).toBe(before);
       await page.locator('#nick').fill(`  ${nick}  `);
       await page.locator('#save-nick').click();
-      await expect(banner).toHaveText('Apodo guardado.', { timeout: 60_000 });
-      await controls(true);
+      await expect(page.locator('#nick-status')).toContainText('Apodo guardado.', { timeout: 60_000 });
+      await expect(page.locator('.menu [data-destination="profile"]')).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('#nick')).toBeEnabled();
       expect(submissions.attempted - before).toBe(1);
       submissions.confirmed++;
       await navigate('ranking');
@@ -351,16 +352,17 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       const before = submissions.attempted;
       await radio.check();
       await save.click();
-      await expect(banner).toHaveText('Bandera guardada.', { timeout: 60_000 });
-      await controls(true);
+      await expect(page.locator('#flag-status')).toContainText('Bandera guardada.', { timeout: 60_000 });
+      await expect(page.locator('.menu [data-destination="profile"]')).toHaveAttribute('aria-current', 'page');
+      await expect(radio).toBeEnabled();
       expect(submissions.attempted - before).toBe(1);
       submissions.confirmed++;
-      await expect(mapFlag).toBeVisible();
-      await expect(mapFlag).toHaveAttribute('href', bannerHref);
-      await navigate('profile');
       await expect(radio).toBeChecked();
       await expect(save).toBeDisabled();
       await navigate('game');
+      await controls(true);
+      await expect(mapFlag).toBeVisible();
+      await expect(mapFlag).toHaveAttribute('href', bannerHref);
     });
     await step('04-rejected', async () => {
       const before = submissions.attempted;

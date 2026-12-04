@@ -84,6 +84,12 @@ introPlay.addEventListener('click', () => { showScreen('game'); el('game-title')
 showScreen(screen);
 const refresh = el<HTMLButtonElement>('refresh');
 const install = el<HTMLAnchorElement>('install');
+const installNotice = el('wallet-install-notice');
+el('dismiss-wallet-install').addEventListener('click', () => {
+  installNotice.hidden = install.hidden = true;
+  el('intro-status').textContent = '';
+  headerWallet.focus();
+});
 const friendbot = el<HTMLAnchorElement>('friendbot');
 const handDock = el('hand');
 const buttons = [...el<HTMLTemplateElement>('card-templates').content.querySelectorAll<HTMLButtonElement>('[data-card]')];
@@ -222,9 +228,17 @@ const flagInputs = flagNames.map((name, style) => {
 });
 let outcome: Turn | undefined;
 let message: Message = 'disconnected';
+let profileStatus: 'nick-status' | 'flag-status' | undefined;
+function setActionStatusTarget(method?: TxAction['method']) {
+  profileStatus = method === 'set_nick' ? 'nick-status' : method === 'set_flag' ? 'flag-status' : undefined;
+  for (const id of ['nick-status', 'flag-status']) {
+    if (id !== profileStatus) el(id).hidden = true;
+  }
+}
 let notices: Message[] = [];
 let issueCode: string | undefined;
 const txSteps: readonly TxStep[] = ['preparing', 'signature', 'sending', 'confirming'];
+const statusIcons = { info: 'info', danger: 'alert', safe: 'check', signing: 'clock', summit: 'flag' };
 const shorten = (address: string) => address.slice(0, 4) + '…' + address.slice(-4);
 
 function updateCopy() {
@@ -352,17 +366,37 @@ function renderBanner() {
   const tone = outcome ? (outcome.summit ? 'summit' : outcome.landslide ? 'danger' : 'safe')
     : txSteps.some(step => step === message) ? 'signing'
     : message === 'staleTurn' || message === 'wrongNetwork' || message === 'unconfirmed' || message === 'expired' || message === 'outcomeUnknown' || notices.includes('wrongNetwork') ? 'danger' : 'info';
-  const icon = { info: 'info', danger: 'alert', safe: 'check', signing: 'clock', summit: 'flag' }[tone];
+  const icon = statusIcons[tone];
   el('banner').dataset.tone = tone;
   showDie(die, outcome?.roll || (rolling ? 'rolling' : undefined));
   document.getElementById('banner-icon')!.setAttribute('href', '#i-' + (outcome?.rested || (picked === 3 && (message === 'sending' || message === 'confirming' || message === 'pending')) ? 'tent' : icon));
   const diagnostic = message === 'unconfirmed' && (issueCode === 'FOOTPRINT' || issueCode === 'RESOURCES');
-  el('banner-title').textContent = outcome ? describeTurn(outcome) : t(message, issueCode ?? '') + (diagnostic ? ` (${issueCode})` : '');
+  const title = outcome ? describeTurn(outcome) : t(message, issueCode ?? '') + (diagnostic ? ` (${issueCode})` : '');
+  el('banner-title').textContent = title;
+  if (profileStatus) {
+    const status = el(profileStatus);
+    const sending = message === 'sending' || message === 'confirming';
+    const progress = txSteps.some(step => step === message);
+    const success = message === 'flagSaved' || message === 'nickSaved' || message === 'restoreConfirmed';
+    const statusTone = progress ? 'signing' : success ? 'safe' : message === 'pending' ? 'info' : 'danger';
+    const summary = progress || (success && message !== 'restoreConfirmed') ? title
+      : success ? t('transactionConfirmed') : message === 'pending' ? t('profileChecking') : t('profileSaveFailed');
+    status.hidden = false;
+    status.dataset.tone = statusTone;
+    status.dataset.rolling = String(sending);
+    el(profileStatus + '-icon').setAttribute('href', '#i-' + (sending ? 'die' : statusIcons[statusTone]));
+    const update = (part: string, copy: string) => {
+      const node = el(profileStatus + part);
+      if (node.textContent !== copy) node.textContent = copy;
+    };
+    update('-title', summary);
+    update('-detail', [...(summary !== title ? [title] : []), ...notices.map(key => t(key))].join(' '));
+  }
   el('banner').classList.toggle('rested', Boolean(outcome?.rested));
   el('sighting').hidden = !outcome?.quetzal;
   el('sighting').classList.toggle('shiny', Boolean(outcome?.shiny));
   el('sighting-text').textContent = t(outcome?.shiny ? 'shinySighting' : 'sighting');
-  el('intro-status').textContent = !player && message !== 'disconnected' ? el('banner-title').textContent : '';
+  el('intro-status').textContent = !player && message !== 'disconnected' && (message !== 'missing' || !install.hidden) ? title : '';
   el('banner-detail').textContent = [
     ...(message === 'disconnected' ? [t('disabled')] : []),
     ...(expiryNotice ? [t('fell')] : []),
@@ -619,7 +653,14 @@ async function toggleWallet(origin: HTMLButtonElement) {
   const fromIntro = origin === introConnect;
   await busy(async () => {
     el<HTMLDialogElement>('panel-wallet').close();
-    install.hidden = friendbot.hidden = true;
+    installNotice.hidden = install.hidden = friendbot.hidden = true;
+    setActionStatusTarget();
+    const showInstallHint = () => {
+      installNotice.dataset.origin = fromIntro ? 'intro' : 'header';
+      installNotice.hidden = false;
+      install.hidden = !fromIntro;
+      setMessage('missing');
+    };
     try {
       if (player) {
         await disconnectWallet();
@@ -643,8 +684,7 @@ async function toggleWallet(origin: HTMLButtonElement) {
       }
       player = await connectWallet();
       if (!player) {
-        install.hidden = false;
-        setMessage('missing');
+        showInstallHint();
         return;
       }
       setMessage('connected');
@@ -655,7 +695,8 @@ async function toggleWallet(origin: HTMLButtonElement) {
       }
       await refreshPlayer(player);
     } catch (error) {
-      setMessage(error instanceof WalletError ? error.key : 'walletFailed');
+      if (error instanceof WalletError && error.key === 'missing') showInstallHint();
+      else setMessage(error instanceof WalletError ? error.key : 'walletFailed');
     }
   });
   if (!player && !intro.hidden && document.activeElement === document.body) introConnect.focus();
@@ -667,6 +708,7 @@ refresh.addEventListener('click', () => void busy(async () => {
   el<HTMLDialogElement>('panel-wallet').close();
   if (!player) return;
   friendbot.hidden = true;
+  setActionStatusTarget();
   setMessage('consulted');
   await refreshPlayer(player);
 }));
@@ -756,6 +798,7 @@ function confirmFlag(style: number) {
 
 async function checkAction(action: TxAction, error: PendingTxError, shownAt = writesShown) {
   const isLatest = shownAt === writesShown;
+  setActionStatusTarget(action.method);
   picked = action.method === 'play' ? action.card : undefined;
   rolling = action.method === 'play' && isTrail(action.card) && !error.restoring;
   setMessage('pending', error.code);
@@ -804,6 +847,7 @@ function runAction(makeAction: (player: string) => TxAction) {
       expiryNotice = false;
       syncControls();
     }
+    setActionStatusTarget(action.method);
     friendbot.hidden = true;
     try {
       const onStep = (step: TxStep) => {
@@ -907,11 +951,7 @@ el('summit-ranking').addEventListener('click', () => {
 
 saveFlag.addEventListener('click', () => {
   const style = flagDraft;
-  if (style !== undefined) {
-    showScreen('game');
-    el('game-title').focus();
-    void runAction(player => ({ method: 'set_flag', player, style }));
-  }
+  if (style !== undefined && !saveFlag.disabled) void runAction(player => ({ method: 'set_flag', player, style }));
 });
 
 function confirmNick(nick: string) {
@@ -934,8 +974,6 @@ nickForm.addEventListener('submit', event => {
   event.preventDefault();
   const nick = validateNick(nickInput.value);
   if (saveNick.disabled || nick === null || nick === savedNick()) return;
-  showScreen('game');
-  el('game-title').focus();
   void runAction(player => ({ method: 'set_nick', player, nick }));
 });
 

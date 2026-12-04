@@ -133,12 +133,13 @@ describe('write controls', () => {
       stalledStats = real.getStats;
       return { act, decodeTurn: real.decodeTurn, getStats, getBoard, recoverAction };
     });
+    const connectWallet = vi.fn<() => Promise<string | null>>().mockResolvedValue(player);
     vi.doMock('./wallet.ts', async importOriginal => ({ ...await importOriginal<typeof import('./wallet.ts')>(),
-      WalletError, connectWallet: async () => player, disconnectWallet: async () => {}, onTestnet: async () => true,
+      WalletError, connectWallet, disconnectWallet: async () => {}, onTestnet: async () => true,
     }));
     vi.doMock('./flags.ts', () => ({ flagNames: ['costaRica', 'flagSummits', 'flagForest'], flagIcon: () => new Node() }));
     vi.doMock('./mountain.ts', () => ({ renderMountain }));
-    return { node, trail, cardButtons, radios, player, stats, renderMountain, getStats, act, recoverAction, stalledFetch,
+    return { node, trail, cardButtons, radios, player, stats, renderMountain, getStats, act, recoverAction, stalledFetch, connectWallet,
       settleRecovery: (result: Status) => settleRecovery(result),
       readStalledStats: () => stalledStats(player),
       flush: () => vi.advanceTimersByTimeAsync(0),
@@ -252,8 +253,54 @@ describe('write controls', () => {
       node('nick-form').fire('submit');
       await flush();
       expect(act).toHaveBeenCalledExactlyOnceWith({ method: 'set_nick', player, nick: 'Pura Vida_5' }, expect.any(Function));
-      expect(node('banner-title').textContent).toBe('Apodo guardado.');
-      expect(profile.hidden).toBe(true);
+      expect(profile.hidden).toBe(false);
+      expect(node('nick-status').dataset.tone).toBe('safe');
+      expect(node('nick-status-title').textContent).toBe('Apodo guardado.');
+    }));
+
+  it('shows flag progress and wallet or fee failures without leaving Perfil', () =>
+    withWriteControls(async ({ node, radios, act, flush }) => {
+      const profile = node('panel-statistics');
+      profile.hidden = false;
+      radios[2].fire('change');
+      let sending = '';
+      act.mockImplementationOnce(async (_action, onStep) => {
+        onStep('sending');
+        sending = node('flag-status-title').textContent;
+        throw new WalletError('signatureRejected');
+      });
+      node('save-flag').fire();
+      await flush();
+      expect(profile.hidden).toBe(false);
+      expect(sending).toBe('Enviando');
+      expect(node('flag-status').dataset.tone).toBe('danger');
+      expect(node('flag-status-icon').attributes.get('href')).toBe('#i-alert');
+      expect(node('flag-status-detail').textContent).toMatch(/rechaz/i);
+      act.mockRejectedValueOnce(new transactions.TxError('feeTooHigh', 'TEST_FEE'));
+      node('save-flag').fire();
+      await flush();
+      expect(node('flag-status-detail').textContent).toContain('2 XLM');
+      node('save-flag').fire();
+      await flush();
+      expect(node('flag-status-title').textContent).toBe('Bandera guardada.');
+    }));
+
+  it('offers a dismissible Varial install notice after a missing header connection', () =>
+    withWriteControls(async ({ node, connectWallet, flush }) => {
+      const wallet = node('header-wallet');
+      wallet.fire();
+      await flush();
+      expect(node('wallet-install-notice').hidden).toBe(true);
+      connectWallet.mockResolvedValueOnce(null);
+      wallet.fire();
+      await flush();
+      expect(node('wallet-install-notice').hidden).toBe(false);
+      node('dismiss-wallet-install').fire();
+      expect(node('wallet-install-notice').hidden).toBe(true);
+      connectWallet.mockRejectedValueOnce(new WalletError('missing'));
+      wallet.fire();
+      await flush();
+      expect(node('wallet-install-notice').hidden).toBe(false);
     }));
 
   it('uses the same camp for the HUD and mountain, including after a summit reset', () =>
