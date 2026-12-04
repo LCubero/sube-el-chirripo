@@ -298,6 +298,25 @@ impl SubeElChirripo {
         storage::touch_instance(&env);
         Ok(())
     }
+
+    pub fn clear_nick(env: Env, player: Address) {
+        player.require_auth();
+        let mut stats = storage::player(&env, &player);
+        if stats.nick.is_none() {
+            return;
+        }
+        stats.nick = None;
+        storage::save_player(&env, &player, &stats);
+
+        let mut rows = storage::leaderboard(&env);
+        if let Some(index) = rows.iter().position(|row| row.player == player) {
+            let mut row = rows.get_unchecked(index as u32);
+            row.nick = String::from_str(&env, "");
+            rows.set(index as u32, row);
+        }
+        storage::save_leaderboard(&env, &rows);
+        storage::touch_instance(&env);
+    }
 }
 
 fn nick_or_empty(env: &Env, stats: &PlayerStats) -> String {

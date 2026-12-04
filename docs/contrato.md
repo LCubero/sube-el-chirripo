@@ -20,6 +20,7 @@ El contrato Soroban decide las reglas y los resultados. No tiene administrador n
 | `abandon(player)` | Borra la subida vigente y suma una bajada. Sin subida vigente, no hace nada. |
 | `set_flag(player, style)` | Guarda un estilo de 0 a 5 y actualiza la fila del jugador si está en el ranking. |
 | `set_nick(player, nick)` | Guarda un apodo público, no único, y actualiza la fila si existe. Acepta 3–16 caracteres ASCII (`A–Z`, `a–z`, `0–9`, espacio, `_`, `-`) después de quitar los espacios de los extremos. No uses datos personales. |
+| `clear_nick(player)` | Quita el apodo del perfil y lo deja vacío en la fila del ranking, si existe. Renueva el TTL del perfil y de la instancia con los mismos umbrales que `set_nick`. Si no hay apodo, no cambia nada, pero igual requiere autorización. |
 
 ## Errores del contrato
 

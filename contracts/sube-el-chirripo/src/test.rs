@@ -984,3 +984,99 @@ fn v5_nick_validates_and_updates_leaderboard() {
     assert_eq!(client.get_nick(&player), nick("abcdefghijklmnop"));
     assert_eq!(client.leaderboard().get(0).unwrap().nick, nick("abcdefghijklmnop"));
 }
+
+fn assert_clear_nick_auth(env: &Env, client: &SubeElChirripoClient, player: &Address) {
+    assert_eq!(
+        env.auths(),
+        std::vec![(
+            player.clone(),
+            AuthorizedInvocation {
+                function: AuthorizedFunction::Contract((
+                    client.address.clone(),
+                    soroban_sdk::Symbol::new(env, "clear_nick"),
+                    (player.clone(),).into_val(env),
+                )),
+                sub_invocations: std::vec![],
+            },
+        )],
+    );
+}
+
+#[test]
+fn clear_nick_requires_auth_and_updates_ranked_player() {
+    let (env, client, player) = setup();
+    let nick = |s| soroban_sdk::String::from_str(&env, s);
+    client.set_nick(&player, &nick("Senderista"));
+    play_until_summit(&client, &player, 2);
+    let mut expected_stats = client.player(&player);
+    let mut expected_rows = client.leaderboard();
+    let mut row = expected_rows.get(0).unwrap();
+    assert_eq!(row.player, player);
+    assert_eq!(row.nick, nick("Senderista"));
+
+    assert!(client.mock_auths(&[]).try_clear_nick(&player).is_err());
+    assert_eq!(client.player(&player), expected_stats);
+    assert_eq!(client.leaderboard(), expected_rows);
+
+    client.mock_all_auths().clear_nick(&player);
+    assert_clear_nick_auth(&env, &client, &player);
+    expected_stats.nick = None;
+    row.nick = nick("");
+    expected_rows.set(0, row);
+    assert_eq!(client.get_nick(&player), nick(""));
+    assert_eq!(client.player(&player), expected_stats);
+    assert_eq!(client.leaderboard(), expected_rows);
+
+    client.set_nick(&player, &nick("Nueva"));
+    assert_eq!(client.get_nick(&player), nick("Nueva"));
+    assert_eq!(client.leaderboard().get(0).unwrap().nick, nick("Nueva"));
+}
+
+#[test]
+fn clear_nick_without_nick_requires_auth_without_creating_storage() {
+    let (env, client, player) = setup();
+    let state = || {
+        let mut snapshot = env.to_ledger_snapshot();
+        snapshot.ledger_entries.retain(|(key, _)| {
+            !matches!(key.as_ref(), LedgerKey::ContractData(data) if matches!(data.key, ScVal::LedgerKeyNonce(_)))
+        });
+        snapshot.ledger_entries
+    };
+    let before = state();
+    assert!(client.mock_auths(&[]).try_clear_nick(&player).is_err());
+    client.mock_all_auths().clear_nick(&player);
+    assert_clear_nick_auth(&env, &client, &player);
+    assert_eq!(state(), before);
+    assert!(client.leaderboard().is_empty());
+}
+
+#[test]
+fn clear_nick_renews_ttls_only_when_removing_a_nick() {
+    let (env, client, player) = setup();
+    let key = DataKey::Player(player.clone());
+    let ttls = || {
+        env.as_contract(&client.address, || {
+            (
+                env.storage().persistent().get_ttl(&key),
+                env.storage().instance().get_ttl(),
+            )
+        })
+    };
+    let age = || {
+        let elapsed = LONG_TTL_EXTEND_TO - LONG_TTL_THRESHOLD + 1;
+        env.ledger().with_mut(|li| li.sequence_number += elapsed);
+        assert_eq!(ttls(), (LONG_TTL_THRESHOLD - 1, LONG_TTL_THRESHOLD - 1));
+    };
+    client.set_nick(&player, &soroban_sdk::String::from_str(&env, "Senderista"));
+    let renewed = (LONG_TTL_EXTEND_TO, LONG_TTL_EXTEND_TO);
+    assert_eq!(ttls(), renewed);
+    age();
+    client.clear_nick(&player);
+    assert_eq!(ttls(), renewed);
+    assert!(client.leaderboard().is_empty());
+
+    age();
+    let before = ttls();
+    client.clear_nick(&player);
+    assert_eq!(ttls(), before);
+}
