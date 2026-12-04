@@ -2,7 +2,7 @@
 
 Origin: generated with AI image tools by the project author for this game.
 
-Extracted from the gpt-07 prototype without re-encoding.
+Extracted from gpt-07 without re-encoding, except the gpt-09 Inicio cover.
 
 | File | What it is | Bytes |
 | --- | --- | ---: |
@@ -14,7 +14,6 @@ Extracted from the gpt-07 prototype without re-encoding.
 | `banner-3.webp` | Expedition flag design 4 | 2,594 |
 | `banner-4.webp` | Expedition flag design 5 | 2,524 |
 | `banner-5.webp` | Expedition flag design 6 | 2,394 |
-| `bird.webp` | Quetzal vignette | 34,668 |
 | `card-0.webp` | Seguro card face | 9,458 |
 | `card-1.webp` | Normal card face | 8,618 |
 | `card-2.webp` | Atajo card face | 8,744 |
@@ -23,14 +22,15 @@ Extracted from the gpt-07 prototype without re-encoding.
 | `card-5.webp` | Borrar card face | 7,770 |
 | `card-6.webp` | Botas card face | 8,428 |
 | `card-back.webp` | Shared card reverse | 12,520 |
+| `cover.webp` | gpt-09 Inicio cover (1672 × 941, Pillow WebP quality 86) | 349,108 |
 | `crest-blue.webp` | Blue crest ornament | 1,546 |
 | `crest-cyan.webp` | Cyan crest ornament | 2,002 |
 | `crest-silver.webp` | Silver crest ornament | 1,360 |
 | `dice.webp` | Dice illustration for the guide | 2,662 |
 | `feathers.webp` | Feather illustration for the guide | 3,128 |
 | `flag-scene.webp` | Flag vignette for the summit screen | 9,516 |
-| `hero.webp` | Painted Chirripo landscape for the start screen | 327,756 |
-| `hiker.webp` | Hiker vignette | 15,218 |
+| `hero.webp` | Painted backdrop retained for non-Inicio screens | 327,756 |
+| `hiker.webp` | Hiker vignette for the real-Chirripó plate in Guía | 15,218 |
 | `laurel.webp` | Ranking laurel wreath | 2,112 |
 | `rocks.webp` | Landslide illustration for the guide | 2,626 |
 | `scene-0.webp` | Seguro detail backdrop | 5,076 |
@@ -40,4 +40,4 @@ Extracted from the gpt-07 prototype without re-encoding.
 | `scene-4.webp` | Guía detail backdrop | 4,002 |
 | `scene-5.webp` | Borrar detail backdrop | 3,864 |
 | `scene-6.webp` | Botas detail backdrop | 4,382 |
-| **Total** | **34 WebPs** | **886,690** |
+| **Total** | **35 WebPs** | **1,235,798** |

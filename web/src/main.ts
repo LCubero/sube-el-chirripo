@@ -40,7 +40,7 @@ const headerWallet = el<HTMLButtonElement>('header-wallet');
 const intro = el('intro');
 const introConnect = el<HTMLButtonElement>('intro-connect');
 const game = document.querySelector<HTMLElement>('.game')!;
-for (const art of ['hero', 'hiker', 'bird'] as const) {
+for (const art of ['hero', 'cover'] as const) {
   game.style.setProperty(`--${art}-art`, `url("${artUrl(art)}")`);
 }
 const introPlay = el<HTMLButtonElement>('intro-play');
