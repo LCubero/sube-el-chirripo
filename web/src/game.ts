@@ -20,6 +20,14 @@ export async function getBoard() {
   return { summits: totals.result.summits, rows: leaderboard.result };
 }
 
+export async function getRankingSightings(rows: readonly { player: string }[]) {
+  const records = await Promise.allSettled(rows.slice(0, 10).map(async ({ player }) => {
+    const { result: { quetzals, shinies } } = await reader.player({ player });
+    return [player, { normal: quetzals - shinies, shiny: shinies }] as const;
+  }));
+  return new Map(records.flatMap(record => record.status === 'fulfilled' ? [record.value] : []));
+}
+
 export async function getStats(player: string) {
   const [climb, record, ledger] = await Promise.all([
     reader.climb({ player }), reader.player({ player }), server.getLatestLedger(),

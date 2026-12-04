@@ -5,7 +5,7 @@ import { HandSelection } from './selection.ts';
 import { campAtStep, SUMMIT_STEP, validateNick } from './route.ts';
 import type { Turn } from './bindings/src/index.js';
 import { contractId } from './config.ts';
-import { act, decodeTurn, getStats, getBoard, recoverAction } from './game.ts';
+import { act, decodeTurn, getStats, getBoard, getRankingSightings, recoverAction } from './game.ts';
 import { flagIcon, flagNames } from './flags.ts';
 import { confirmationFailure, PendingTxError, TxError, type TxAction, type TxStep } from './tx.ts';
 import { camps, locale, preference, remember, t, setLocale, trails } from './i18n.ts';
@@ -478,6 +478,8 @@ async function busy(action: () => Promise<void>) {
   finally { pending = false; picked = undefined; syncControls(); }
 }
 
+let rankingSightings: Awaited<ReturnType<typeof getRankingSightings>> = new Map();
+
 function showBoard() {
   const { rows, status, champion } = rankingView(board?.rows, boardFailed);
   el('board-state').hidden = !status;
@@ -490,6 +492,10 @@ function showBoard() {
     el('champion-address').textContent = champion.nick ? address : '';
     el('champion-banner').replaceChildren(flagIcon(champion.flag_style));
     el('champion-score').textContent = t('championScore', champion.best, champion.flags);
+    const sightings = rankingSightings.get(champion.player);
+    el('champion-total').textContent = String(champion.quetzals);
+    el('champion-normal').textContent = String(sightings?.normal ?? '—');
+    el('champion-shiny').textContent = String(sightings?.shiny ?? '—');
   }
   el('board-rows').replaceChildren(...rows.map((entry, index) => {
     const row = document.createElement('tr');
@@ -519,7 +525,10 @@ function showBoard() {
       you.textContent = t('you');
       climber.append(you);
     }
-    for (const value of [entry.best, entry.flags, entry.quetzals]) row.insertCell().textContent = String(value);
+    const sightings = rankingSightings.get(entry.player);
+    for (const value of [entry.best, entry.flags, entry.quetzals, sightings?.normal, sightings?.shiny]) {
+      row.insertCell().textContent = String(value ?? '—');
+    }
     return row;
   }));
 }
@@ -529,7 +538,13 @@ async function refreshBoard(ticket: number) {
     const next = await getBoard();
     if (ticket !== revision) return;
     board = next;
+    rankingSightings = new Map();
     boardFailed = false;
+    void getRankingSightings(next.rows).then(sightings => {
+      if (ticket !== revision || board !== next) return;
+      rankingSightings = sightings;
+      showBoard();
+    });
   } catch {
     if (ticket !== revision) return;
     boardFailed = true;
