@@ -82,9 +82,11 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
   };
   async function connect(fromIntro = false) {
     if (fromIntro) {
-      await intro.getByRole('button', { name: 'Conectar Varial' }).click();
+      await intro.getByRole('button', { name: 'Conectar', exact: true }).click();
+      await page.locator('#connect-varial').click();
     } else {
       await page.locator('#header-wallet').click();
+      await page.locator('#connect-varial').click();
       await expect(intro).toBeVisible();
       await navigate('game');
     }
@@ -178,7 +180,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await expect(page.locator('#address')).toBeHidden();
       await controls(false);
       await expect(intro.getByRole('heading', { name: 'Sube el Chirripó' })).toBeVisible();
-      await expect(intro.getByRole('button', { name: 'Conectar Varial' })).toBeVisible();
+      await expect(intro.getByRole('button', { name: 'Conectar', exact: true })).toBeVisible();
       const cards = intro.getByRole('button', { name: /Las cartas.*7 cartas/ });
       await cards.focus();
       await expect(cards).toBeFocused();

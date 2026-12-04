@@ -53,7 +53,6 @@ let screen = initialScreen;
 let rankingOrigin: HTMLElement | undefined;
 
 function showScreen(destination: Destination) {
-  if (sim && (destination === 'ranking' || destination === 'profile')) return;
   screen = navigate(screen, destination);
   for (const [key, id] of Object.entries(screens)) el(id).hidden = screen !== key;
   game.classList.toggle('show-intro', screen !== 'game');
@@ -205,8 +204,8 @@ let nickEdited = false;
 let confirmedNick: string | undefined;
 const savedNick = () => confirmedNick ?? lastStats?.nick ?? '';
 function syncNickEditor() {
-  editNick.hidden = !player;
-  nickInput.disabled = pending || !player || !testnet || !lastStats;
+  editNick.hidden = !player || Boolean(sim);
+  nickInput.disabled = pending || editNick.hidden || !testnet || !lastStats;
   if (!nickEdited) nickInput.value = savedNick();
   const draft = nickInput.value;
   const length = draft.replace(/^ +| +$/g, '').length;
@@ -429,12 +428,10 @@ function renderBanner() {
 
 function syncControls() {
   const trial = Boolean(sim);
-  document.documentElement.dataset.trial = String(trial);
   el('trial-notice').hidden = !trial;
-  for (const node of document.querySelectorAll<HTMLElement>('[data-hide-in-trial]')) node.hidden = trial;
-  el('intro-trial').hidden = Boolean(player);
-  el<HTMLButtonElement>('intro-trial').disabled = pending;
-  const walletAction = trial ? 'exitTrial' : player ? 'disconnect' : 'connectShort';
+  el('trial-ranking-note').hidden = !trial;
+  const walletAction = player ? 'disconnect' : 'connectShort';
+  headerWallet.setAttribute('aria-haspopup', player ? 'false' : 'dialog');
   const walletLabel = headerWallet.querySelector('span')!;
   walletLabel.textContent = t(walletAction);
   walletLabel.dataset.msg = walletAction;
@@ -446,7 +443,7 @@ function syncControls() {
   introConnect.hidden = Boolean(player);
   introPlay.hidden = !player;
   introPlayLabel.textContent = t(lastStats?.expires_ledger ? 'resumeClimb' : 'heroPlay');
-  el('expedition-connect-note').hidden = Boolean(player);
+  el('expedition-connect-note').hidden = Boolean(player) && !trial;
   introConnect.disabled = headerWallet.disabled = refresh.disabled = recheck.disabled = pending;
   el('recovery-warning').hidden = !uncertain;
   if (uncertain) explorer.href = 'https://stellar.expert/explorer/testnet/tx/' + encodeURIComponent(uncertain.error.hash);
@@ -464,7 +461,7 @@ function syncControls() {
   }
   showSelection();
   syncNickEditor();
-  picker.disabled = pending || !player || !testnet;
+  picker.disabled = pending || !player || trial || !testnet;
   const selected = flagDraft ?? savedStyle();
   flagInputs.forEach((radio, style) => { radio.checked = style === selected; });
   saveFlag.disabled = picker.disabled || selected === savedStyle();
@@ -510,22 +507,23 @@ function showStats() {
   el('camp').textContent = camp.name;
   el('towards').hidden = step % 2 === 0;
   el('towards').textContent = step % 2 ? ` · ${t('towards', camps[campIndex + 1].name)}` : '';
-  el('profile-identity').hidden = !player;
-  el('profile-name').textContent = savedNick() || (player ? shorten(player) : '');
-  el('profile-banner').replaceChildren(...(stats || confirmedFlag !== undefined ? [flagIcon(savedStyle())] : []));
+  const profileStats = sim ? undefined : stats;
+  el('profile-identity').hidden = !player || Boolean(sim);
+  el('profile-name').textContent = player && !sim ? savedNick() || shorten(player) : '';
+  el('profile-banner').replaceChildren(...(profileStats || confirmedFlag !== undefined ? [flagIcon(savedStyle())] : []));
   el('altitude').textContent = altitude(camp.altitude);
-  el('time').textContent = stats?.minutes == null ? t('empty') : t('minutes', stats.minutes);
+  el('time').textContent = sim || stats?.minutes == null ? t('empty') : t('minutes', stats.minutes);
   el('total').textContent = board == null ? t('empty') : String(board.summits);
   for (const key of ['flags', 'turns', 'best', 'quetzals'] as const) {
     const value = stats?.[key];
     el(key).textContent = value == null || (key === 'best' && value === 0) ? t('empty') : String(value);
   }
   for (const key of ['flags', 'best', 'turns_total', 'landslides', 'rests', 'falls', 'quetzals', 'shinies', 'guides', 'erases', 'boots'] as const) {
-    const value = stats?.[key];
+    const value = profileStats?.[key];
     el('stat-' + key).textContent = value == null || (key === 'best' && !value) ? t('empty')
       : key === 'best' ? t('turnsCount', String(value)) : String(value);
   }
-  el('stat-average').textContent = stats ? averageTurns(stats.turns_total, stats.flags) : t('empty');
+  el('stat-average').textContent = profileStats ? averageTurns(profileStats.turns_total, profileStats.flags) : t('empty');
   renderMilestones(step);
   renderMountain(step, savedStyle(),
     t('mapDescription', camps.map(c => `${c.name} (${altitude(c.altitude)})`).join(', '), `${camp.name} · ${t('stepCount', step, SUMMIT_STEP)}`, stats?.flags ?? 0), camps.map(place => place.name), index => {
@@ -686,8 +684,8 @@ async function refreshQuietly(initial = false) {
   await refreshData(player, ++revision).catch(() => {});
 }
 
-async function toggleWallet(origin: HTMLButtonElement, connectFromTrial = false) {
-  const fromIntro = origin === introConnect || connectFromTrial;
+async function toggleWallet(origin: HTMLButtonElement) {
+  const fromIntro = origin === introConnect;
   await busy(async () => {
     el<HTMLDialogElement>('panel-wallet').close();
     installNotice.hidden = install.hidden = friendbot.hidden = true;
@@ -719,15 +717,8 @@ async function toggleWallet(origin: HTMLButtonElement, connectFromTrial = false)
         showStats();
         showBoard();
         setMessage('disconnected');
-        if (wasTrial) {
-          summitSummary = undefined;
-          syncControls();
-          if (!connectFromTrial) {
-            showScreen('home');
-            el('intro-title').focus();
-          }
-        }
-        if (!wasTrial || !connectFromTrial) return;
+        if (wasTrial) summitSummary = undefined;
+        return;
       }
       player = await connectWallet();
       if (!player) {
@@ -748,25 +739,43 @@ async function toggleWallet(origin: HTMLButtonElement, connectFromTrial = false)
   });
   if (!player && !intro.hidden && document.activeElement === document.body) introConnect.focus();
 }
-headerWallet.addEventListener('click', () => void toggleWallet(headerWallet));
-introConnect.addEventListener('click', () => void toggleWallet(introConnect));
-el('trial-connect').addEventListener('click', () => {
-  if (sim) void toggleWallet(headerWallet, true).finally(() => {
-    (player && screen === 'game' ? el('game-title') : headerWallet).focus();
-  });
+const connectPanel = el<HTMLDialogElement>('panel-connect');
+let connectOrigin = headerWallet;
+function openConnect(origin: HTMLButtonElement) {
+  connectOrigin = origin;
+  origin.focus(); // Native close restores focus to the opener, including on Safari.
+  connectPanel.showModal();
+}
+headerWallet.addEventListener('click', () => {
+  if (player) void toggleWallet(headerWallet);
+  else openConnect(headerWallet);
 });
-el('intro-trial').addEventListener('click', () => void busy(async () => {
-  if (player) return;
-  sim = newSim();
-  player = 'trial';
-  testnet = true;
-  dealPending = true;
-  installNotice.hidden = install.hidden = friendbot.hidden = true;
-  setMessage('choose');
-  showScreen('game');
-  el('game-title').focus();
-  await refreshPlayer(player);
-}));
+introConnect.addEventListener('click', () => openConnect(introConnect));
+el('connect-varial').addEventListener('click', () => {
+  connectPanel.close();
+  void toggleWallet(connectOrigin);
+});
+el('connect-trial').addEventListener('click', () => {
+  connectPanel.close();
+  void startTrial(connectOrigin === introConnect);
+});
+
+function startTrial(fromIntro: boolean) {
+  return busy(async () => {
+    if (player) return;
+    sim = newSim();
+    player = 'trial';
+    testnet = true;
+    dealPending = true;
+    installNotice.hidden = install.hidden = friendbot.hidden = true;
+    setMessage('choose');
+    if (fromIntro && screen === 'home') {
+      showScreen('game');
+      el('game-title').focus();
+    }
+    await refreshPlayer(player);
+  });
+}
 
 refresh.addEventListener('click', () => void busy(async () => {
   el<HTMLDialogElement>('panel-wallet').close();
@@ -1027,7 +1036,6 @@ el('next-climb').addEventListener('click', () => {
   handDock.focus();
 });
 el('summit-ranking').addEventListener('click', () => {
-  if (sim) return;
   summitAction = 'ranking';
   summitPanel.close();
   rankingOrigin = undefined;
@@ -1120,6 +1128,7 @@ for (const panel of document.querySelectorAll<HTMLDialogElement>('dialog')) {
     if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
   });
 }
+
 
 function renderPreferences() { updateCopy(); syncControls(); showStats(); showBoard(); renderBanner(); renderSummit(); }
 for (const choice of ['dark', 'light'] as const) {

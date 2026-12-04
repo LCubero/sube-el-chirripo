@@ -63,6 +63,7 @@ describe('write controls', () => {
       vi.resetModules();
       await import('./main.ts');
       ui.node('header-wallet').fire();
+      ui.node('connect-varial').fire();
       await ui.flush();
       await check(ui);
     } finally {
@@ -337,12 +338,14 @@ describe('write controls', () => {
       expect(node('wallet-install-notice').hidden).toBe(true);
       connectWallet.mockResolvedValueOnce(null);
       wallet.fire();
+      node('connect-varial').fire();
       await flush();
       expect(node('wallet-install-notice').hidden).toBe(false);
       node('dismiss-wallet-install').fire();
       expect(node('wallet-install-notice').hidden).toBe(true);
       connectWallet.mockRejectedValueOnce(new WalletError('missing'));
       wallet.fire();
+      node('connect-varial').fire();
       await flush();
       expect(node('wallet-install-notice').hidden).toBe(false);
     }));
@@ -384,6 +387,7 @@ describe('write controls', () => {
       expect(node('address').hidden).toBe(true);
       expect(node('intro').hidden).toBe(false);
       wallet.fire();
+      node('connect-varial').fire();
       await flush();
       expect(wallet.attributes.get('aria-label')).toBe('Desconectar');
       expect(node('address').hidden).toBe(false);

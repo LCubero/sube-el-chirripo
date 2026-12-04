@@ -305,12 +305,10 @@ body { min-height: 100vh; background: var(--shell-bg); }
 .game:has(#intro:not([hidden])) .wallet-install-notice[data-origin="intro"] { display: none; }
 .wallet-install-notice p { flex: 1 1 26em; margin: 0; }
 #trial-notice {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px 12px;
   padding: 8px 12px; background: var(--paint-text-plate); color: var(--paint-text);
   border-bottom: 1px solid var(--frame-edge); font-size: 13px;
 }
 #trial-notice p { margin: 0; }
-#trial-connect { flex: none; min-height: 44px; padding: 8px 12px; }
 .wallet-install-notice a { display: inline-flex; align-items: center; min-height: 44px; color: var(--paint-aqua); font-weight: 700; }
 .wallet-install-notice button { min-width: 44px; min-height: 44px; padding-inline: 12px; font: 700 15px/1.2 var(--paint-display-font); }
 .show-intro > :is(.stats, .map-space, .dock, .trailfoot) { display: none; }
@@ -443,21 +441,6 @@ body { min-height: 100vh; background: var(--shell-bg); }
 .brand small { display: block; color: var(--paint-gold); font: 600 12px/1.3 var(--paint-display-font); letter-spacing: .02em; }
 .eyebrow { color: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
 .menu { display: grid; grid-template-columns: repeat(6, minmax(69px, 1fr)); gap: 4px; }
-[data-trial="true"] .top > .menu { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (min-width: 1024px) {
-  [data-trial="true"] .top > .menu { width: 434px; }
-  [data-trial="true"] .session #abandon span { display: none; }
-  [data-trial="true"] .session #header-wallet { font-size: 12px; padding-inline: 4px; }
-}
-@media (max-width: 640px) {
-  [data-trial="true"] .session #header-wallet { width: 116px; white-space: normal; line-height: 1.15; padding-block: 6px; }
-}
-@media (max-width: 350px) {
-  [data-trial="true"] .session #header-wallet { width: 76px; min-width: 76px; }
-  [data-trial="true"] .session #header-wallet svg { display: none; }
-}
-[data-trial="true"] .intro-tiles { grid-template-columns: 1fr; }
-[data-trial="true"] .climb-hud { grid-template-columns: 1fr 1.3fr; }
 .menu button {
   --depth: 0px; flex-direction: column; gap: 2px; padding: 5px 6px; min-height: 44px;
   background: transparent; color: var(--paint-text-muted); border: 1px solid transparent;
@@ -830,6 +813,8 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 
 dialog { width: min(540px,calc(100% - 24px)); max-height: calc(100svh - 24px); padding: 0; border: 1px solid var(--line);
   border-radius: var(--paint-plate-radius); background: var(--paint-text-plate); color: var(--paint-text); box-shadow: var(--paint-plate-shadow); }
+@media (min-width: 681px) { #panel-connect { width: min(320px, calc(100% - 24px)); } }
+#panel-connect .sheet button { min-height: 44px; }
 dialog::backdrop { background: #13181ab8; }
 .panel-head { position: sticky; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center;
   gap: 12px; padding: 12px 16px; background: var(--paint-text-plate); border-bottom: 1px solid var(--line); }
@@ -912,6 +897,7 @@ dialog::backdrop { background: #13181ab8; }
   .top { grid-template-columns: minmax(0, 1fr) auto; }
   .top > .brand { grid-area: 1 / 1; }
   .top > .session { grid-area: 1 / 2; }
+
   .top > .menu { grid-area: 2 / 1 / 3 / -1; justify-self: stretch; }
   .dock { padding: 13px 8px; }
   dialog { width: 100%; max-width: none; margin: auto 0 0; max-height: 90svh; border-radius: 14px 14px 0 0; }
@@ -935,7 +921,11 @@ dialog::backdrop { background: #13181ab8; }
 .brand button { display: flex; align-items: center; gap: inherit; text-align: start; min-height: 44px;
   padding: 0; color: var(--paint-text); background: none; border: 0; box-shadow: none; }
 #abandon { display: inline-flex; gap: 5px; white-space: nowrap; }
-@media (min-width: 1024px) { .session #abandon { padding-inline: 8px; } }
+@media (min-width: 1024px) {
+  .session #abandon { padding-inline: 8px; }
+  /* Reserve the same utility width on the six-tab header before connecting. */
+  .session #abandon[hidden] { display: inline-flex !important; visibility: hidden; }
+}
 @media (max-width: 1023px) { #abandon span { display: none; } }
 .bonus { white-space: nowrap; }
 #towards { color: var(--paint-gold); }
