@@ -540,8 +540,8 @@ button.trail { grid-area: 1 / 1; position: relative; backface-visibility: hidden
   background: var(--card-art) center / 100% 100%; color: white; border-color: transparent; }
 .trail-art { display: block; min-height: 0; }
 .card-back { grid-area: 1 / 1; z-index: 1; visibility: hidden; cursor: pointer;
-  border: 1px solid var(--paint-gold); border-radius: 15px;
-  background: var(--paint-text-plate) var(--card-art) center / 100% 100% no-repeat;
+  border: 0; border-radius: 9%;
+  background: var(--card-art) center / 100% 100% no-repeat;
   opacity: 0; backface-visibility: hidden; }
 button.trail:disabled { border-color: var(--button-frame); border-style: dashed; box-shadow: none; }
 :root[data-theme="light"] button.trail:disabled { color: var(--button-muted-ink); }
@@ -902,37 +902,44 @@ dialog#panel-summit {
 #champion-banner .flag-icon, #profile-banner .flag-icon { width: var(--profile-banner-width, 52px); height: 42px; object-fit: contain; }
 .rank-badge { display: inline-grid; place-items: center; min-width: 2em; min-height: 2em; border-radius: 50%;
   border: 1px solid currentColor; color: var(--paint-gold); background: var(--paint-text-plate); }
-/* gpt-07 face: one painted image (frame, medallion, art, tinted panel); live copy sits on its lower panel. */
+/* gpt-09 face: one painted image (frame, art, tinted panel with gold rules at 54 % and 93 %);
+   live copy sits on the panel between both rules. */
 :is(button.trail, .shelf-card:not([data-type="back"])):has(.face-copy) {
   position: relative; display: block; padding: 0; container-type: inline-size; aspect-ratio: 128 / 187;
   border: 2px solid transparent; border-radius: 9%; box-shadow: none; color: #fff;
   background: var(--card-art) center / 100% 100% no-repeat border-box; filter: drop-shadow(0 4px 5px #0006);
 }
-:is(button.trail, .shelf-card) .face-copy { position: absolute; inset: 51% 8% 7%; display: flex; flex-direction: column;
+:is(button.trail, .shelf-card) .face-copy { position: absolute; inset: 55.5% 8% 8.5%; display: flex; flex-direction: column;
   justify-content: center; align-items: center; gap: 2px; min-width: 0; padding: 0; border-radius: 6px;
   color: #fff; background: none; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
-button.trail:disabled > .face-copy { inset: 51% 6% 6%; background: var(--button-muted-face); color: var(--button-muted-ink); text-shadow: none; }
+button.trail:disabled > .face-copy { inset: 55.5% 6% 8.5%; background: var(--button-muted-face); color: var(--button-muted-ink); text-shadow: none; }
 :is(button.trail, .shelf-card) .trail-name { font: 700 clamp(14px, 11.5cqi, 23px)/1.1 var(--paint-display-font); padding: 0; border: 0; }
 :is(button.trail, .shelf-card) .trail-mobile { display: flex; flex-direction: column; gap: 1px; font-size: clamp(12px, 7.5cqi, 15px); line-height: 1.15; }
 :is(button.trail, .shelf-card) .card-gain { font-size: inherit; font-weight: 700; }
 :is(button.trail, .shelf-card) .card-cost { padding: 0; border: 0; }
 :is(button.trail, .shelf-card) .card-highlight { color: #9ffaff; }
 button.trail:disabled .card-highlight { color: var(--accent); }
-.trail-art { position: absolute; inset: 0 0 49%; }
-/* Narrow phones (about 88 px cards): keep three 12 px rows inside the painted panel. */
-@container (max-width: 100px) {
-  :is(button.trail, .shelf-card) .face-copy, button.trail:disabled > .face-copy { inset: 49% 5% 5%; gap: 0; }
+.trail-art { position: absolute; inset: 0 0 47%; }
+/* Phones (cards up to 120 px): compact type keeps the name and three 12 px rows between the rules. */
+@container (max-width: 120px) {
+  :is(button.trail, .shelf-card) .face-copy, button.trail:disabled > .face-copy { inset-inline: 5%; gap: 0; }
   :is(button.trail, .shelf-card) .trail-name { font-size: 13px; line-height: 1.05; }
   :is(button.trail, .shelf-card) .trail-mobile { gap: 0; font-size: 12px; line-height: 1.05; }
-  .trail-art { inset-block-end: 51%; }
+}
+/* 320 px phones (cards up to 100 px): the name moves just above the top rule, chips go to the top-left. */
+@container (max-width: 100px) {
+  :is(button.trail, .shelf-card) .trail-name { position: absolute; inset: auto 0 calc(100% + 4px); width: fit-content;
+    margin-inline: auto; padding: 1px 5px; border-radius: 5px; background: #071e2dd9; color: #fff; text-shadow: none; }
+  .trail-art .face-effects { inset: 5px auto auto 5%; flex-direction: column; align-items: start; }
+  .trail-art .face-check { top: 5px; right: 3px; width: 16px; height: 16px; font-size: 10px; }
 }
 .face-chip { border-radius: 6px; color: var(--accent); background: var(--paint-text-plate); font: 700 11px/14px system-ui; padding: 1px 5px; white-space: nowrap; }
 .face-effects { position: absolute; inset: auto 6% 4px; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
 .face-check { display: none; position: absolute; top: 6px; right: 9%; width: 20px; height: 20px; place-items: center;
   border-radius: 50%; background: #76f2f3; color: #163106; font: 900 12px/1 system-ui; }
 [aria-pressed="true"] .face-check { display: grid; }
-.shelf-card[data-type="back"] { min-block-size: 212px; color: white; background-size: 100% calc(100% - 22px);
-  background-position: top; background-repeat: no-repeat; background-color: var(--paint-card-copy); align-content: end; display: grid; font-size: 12px; }
+.shelf-card[data-type="back"] { min-block-size: 212px; color: white; background-size: auto calc(100% - 22px);
+  background-position: top; background-repeat: no-repeat; background-color: transparent; box-shadow: none; align-content: end; display: grid; font-size: 12px; }
 button.trail:disabled:has(.face-copy) { border-color: var(--button-frame); border-style: dashed; }
 #detail-front { width: 100%; aspect-ratio: 128 / 187; }
 .card-detail-art { display: grid; grid-template-columns: minmax(95px, 135px) minmax(0,1fr); gap: 12px; align-items: center; }

@@ -2,7 +2,7 @@
 
 Origin: generated with AI image tools by the project author for this game.
 
-Extracted from gpt-07 without re-encoding, except the gpt-09 Inicio cover.
+Extracted from gpt-07 without re-encoding, except the gpt-09 Inicio cover and the gpt-09 card faces, reverse and detail scenes (Pillow WebP: faces 400 × 586 q80, reverse 336 × 491 q80, scenes 320 × 160 q78).
 
 | File | What it is | Bytes |
 | --- | --- | ---: |
@@ -14,14 +14,14 @@ Extracted from gpt-07 without re-encoding, except the gpt-09 Inicio cover.
 | `banner-3.webp` | Expedition flag design 4 | 2,594 |
 | `banner-4.webp` | Expedition flag design 5 | 2,524 |
 | `banner-5.webp` | Expedition flag design 6 | 2,394 |
-| `card-0.webp` | Seguro card face | 9,458 |
-| `card-1.webp` | Normal card face | 8,618 |
-| `card-2.webp` | Atajo card face | 8,744 |
-| `card-3.webp` | Acampar card face | 7,468 |
-| `card-4.webp` | Guía card face | 8,058 |
-| `card-5.webp` | Borrar card face | 7,770 |
-| `card-6.webp` | Botas card face | 8,428 |
-| `card-back.webp` | Shared card reverse | 12,520 |
+| `card-0.webp` | Seguro card face | 37,334 |
+| `card-1.webp` | Normal card face | 37,036 |
+| `card-2.webp` | Atajo card face | 35,180 |
+| `card-3.webp` | Acampar card face | 24,420 |
+| `card-4.webp` | Guía card face | 29,972 |
+| `card-5.webp` | Borrar card face | 31,050 |
+| `card-6.webp` | Botas card face | 29,052 |
+| `card-back.webp` | Shared card reverse (padded to the 128:187 card ratio) | 43,060 |
 | `cover.webp` | gpt-09 Inicio cover (1672 × 941, Pillow WebP quality 86) | 349,108 |
 | `crest-blue.webp` | Blue crest ornament | 1,546 |
 | `crest-cyan.webp` | Cyan crest ornament | 2,002 |
@@ -33,11 +33,11 @@ Extracted from gpt-07 without re-encoding, except the gpt-09 Inicio cover.
 | `hiker.webp` | Hiker vignette for the real-Chirripó plate in Guía | 15,218 |
 | `laurel.webp` | Ranking laurel wreath | 2,112 |
 | `rocks.webp` | Landslide illustration for the guide | 2,626 |
-| `scene-0.webp` | Seguro detail backdrop | 5,076 |
-| `scene-1.webp` | Normal detail backdrop | 4,464 |
-| `scene-2.webp` | Atajo detail backdrop | 4,546 |
-| `scene-3.webp` | Acampar detail backdrop | 3,580 |
-| `scene-4.webp` | Guía detail backdrop | 4,002 |
-| `scene-5.webp` | Borrar detail backdrop | 3,864 |
-| `scene-6.webp` | Botas detail backdrop | 4,382 |
+| `scene-0.webp` | Seguro detail backdrop | 16,880 |
+| `scene-1.webp` | Normal detail backdrop | 15,984 |
+| `scene-2.webp` | Atajo detail backdrop | 16,110 |
+| `scene-3.webp` | Acampar detail backdrop | 8,398 |
+| `scene-4.webp` | Guía detail backdrop | 13,004 |
+| `scene-5.webp` | Borrar detail backdrop | 14,008 |
+| `scene-6.webp` | Botas detail backdrop | 12,270 |
 | **Total** | **35 WebPs** | **1,235,798** |
