@@ -14,11 +14,19 @@ export function setupMilestonePanel(formatAltitude: (value: number) => string) {
   let step = 0;
   const show = (index: number) => {
     const place = routeMilestones(step, locale)[index];
-    document.getElementById('title-milestone')!.textContent = place.name;
-    document.getElementById('milestone-position')!.textContent = `${formatAltitude(place.altitude)} · ${t('stepCount', place.step, SUMMIT_STEP)}`;
-    const fact = document.getElementById('milestone-fact')!;
-    fact.textContent = place.fact ?? '';
-    fact.hidden = !place.fact;
+    document.getElementById('title-milestone')!.textContent = place.title;
+    const altitude = formatAltitude(place.altitude).replace(' m', '\u00a0m');
+    document.getElementById('milestone-position')!.textContent = `${t('stepCount', place.step, SUMMIT_STEP)} · ${t('boardAltitude', altitude)}`;
+    document.getElementById('milestone-fact')!.textContent = place.fact;
+    document.getElementById('milestone-chip')!.textContent = place.chip;
+    document.getElementById('milestone-sources')!.replaceChildren(...place.sources.map(source => {
+      const link = document.createElement('a');
+      link.href = source.href;
+      link.textContent = source.label;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      return link;
+    }));
   };
   const rows = routeMilestones(step, locale).map((_, index) => {
     const li = document.createElement('li');

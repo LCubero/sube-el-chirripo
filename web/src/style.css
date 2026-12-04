@@ -251,8 +251,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   --shell-bg: radial-gradient(ellipse at 50% 15%, #123346, #04131f 70%);
   --frame-bg: #041927;
   --frame-edge: #506b76;
-  --page-bg: radial-gradient(ellipse at 80% 0,#193c49,transparent 60%),#051b29;
-  --play-bg: linear-gradient(120deg,#133045,#041722);
+  --page-bg: #051b29;
   --section-title: #fcf0cf;
   --header-bg: linear-gradient(180deg, #0d293c, #021420);
   --button-bg: linear-gradient(#2b465b, #061e30 76%, #12394d);
@@ -266,8 +265,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   --shell-bg: radial-gradient(ellipse at 50% 15%, var(--paint-text-plate), var(--paint-ink) 70%);
   --frame-bg: var(--paint-ink);
   --frame-edge: var(--paint-edge);
-  --page-bg: var(--paint-plate);
-  --play-bg: var(--paint-plate);
+  --page-bg: var(--paint-text-plate);
   --section-title: var(--paint-gold);
   --header-bg: var(--paint-plate);
   --button-bg: var(--paint-plate);
@@ -288,20 +286,17 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   unicode-range: U+0030-0039;
   font-weight: 700;
 }
-html { overflow-y: scroll; }
-@supports (scrollbar-gutter: stable) {
-  html { overflow-y: auto; scrollbar-gutter: stable; }
-}
+html { overflow-y: auto; scrollbar-gutter: stable; }
 body { min-height: 100vh; background: var(--shell-bg); }
 .shell { max-width: 1520px; margin: auto; padding: 14px clamp(8px, 1.8vw, 30px); }
 .game {
   --game-gap: 12px;
   --screen-inset: clamp(20px,3vw,50px);
   position: relative; isolation: isolate; display: grid; gap: var(--game-gap);
-  background: var(--frame-bg); border: 1px solid var(--frame-edge);
+  background: var(--page-bg); border: 1px solid var(--frame-edge);
   border-radius: var(--paint-frame-radius); box-shadow: 0 18px 50px #0004;
 }
-.game:not(.show-intro) { background: var(--play-bg); }
+.game:has(#intro:not([hidden])) { background: var(--frame-bg); }
 .game.show-intro { gap: 0; align-content: start; }
 .wallet-install-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   padding: 8px 16px; border-block-end: 1px solid var(--paint-edge);
@@ -312,6 +307,8 @@ body { min-height: 100vh; background: var(--shell-bg); }
 .wallet-install-notice button { min-width: 44px; min-height: 44px; padding-inline: 12px; font: 700 15px/1.2 var(--paint-display-font); }
 .show-intro > :is(.stats, .map-space, .dock, .trailfoot) { display: none; }
 .homefoot { display: flex; justify-content: space-between; gap: 8px; margin: 17px 4px; color: var(--paint-text-muted); font-size: 13px; }
+/* Juego already has a shell inset below the footer; don't add a second bottom gap. */
+.game:not(.show-intro) + .homefoot { margin-block-end: 0; }
 .intro { min-width: 0; }
 .intro-hero {
   display: grid; align-items: center;
@@ -413,6 +410,11 @@ body { min-height: 100vh; background: var(--shell-bg); }
 .milestones button[aria-current] .milestone-number { color: var(--paint-aqua); }
 .milestones small { color: var(--paint-text-muted); white-space: nowrap; }
 #milestone-position { font-weight: 700; }
+.milestone-sheet { font-size: 14px; line-height: 1.5; }
+.milestone-sheet p { margin: 0; }
+#milestone-chip { justify-self: start; padding: 4px 10px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--paint-text-plate); color: var(--paint-text); font-weight: 700; }
+#milestone-sources a { padding-inline: 4px; min-width: 44px; }
 @media (min-width: 1024px) {
   .map-space { grid-template-columns: minmax(0, 1.9fr) minmax(255px, 1fr); }
   .milestones { border-top: 0; border-inline-start: 1px solid var(--paint-edge); }
@@ -591,7 +593,7 @@ button.trail .trail-name { padding-block-end: 2px; border-block-end: 1px solid v
 .card-cost { border-top: 1px solid var(--paint-edge); padding-block: 2px; }
 .catalogue,.expedition-screen {
   min-width: 0; padding: var(--screen-inset); border-radius: 0 0 var(--paint-frame-radius) var(--paint-frame-radius);
-  background: var(--page-bg); color: var(--paint-text);
+  color: var(--paint-text);
 }
 .catalogue-filters { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 20px; }
 .catalogue-filters button { --depth: 0px; padding: 7px 16px; font-size: 14px; background: var(--paint-text-plate); color: var(--paint-text); box-shadow: none; }
