@@ -2,7 +2,7 @@
 
 Origin: generated with AI image tools by the project author for this game.
 
-Extracted from gpt-07 without re-encoding, except the gpt-09 Inicio cover and the gpt-09 card faces, reverse and detail scenes (Pillow WebP: faces 400 × 586 q80, reverse 336 × 491 q80, scenes 320 × 160 q78).
+Extracted from gpt-07 without re-encoding, except the gpt-09 Inicio cover and the gpt-09 card faces, reverse and detail scenes (Pillow WebP: faces 400 × 586 q80, reverse 336 × 491 q80, whole portrait scenes 240 × 320 q78).
 
 | File | What it is | Bytes |
 | --- | --- | ---: |
@@ -29,11 +29,11 @@ Extracted from gpt-07 without re-encoding, except the gpt-09 Inicio cover and th
 | `guide-landscape.webp` | gpt-10 generated landscape for «El Chirripó real» (768 × 414, Pillow WebP; not a documentary photo) | 59,238 |
 | `hero.webp` | Painted backdrop retained for non-Inicio screens | 327,756 |
 | `laurel.webp` | Ranking laurel wreath | 3,666 |
-| `scene-0.webp` | Seguro detail backdrop | 16,880 |
-| `scene-1.webp` | Normal detail backdrop | 15,984 |
-| `scene-2.webp` | Atajo detail backdrop | 16,110 |
-| `scene-3.webp` | Acampar detail backdrop | 8,398 |
-| `scene-4.webp` | Guía detail backdrop | 13,004 |
-| `scene-5.webp` | Borrar detail backdrop | 14,008 |
-| `scene-6.webp` | Botas detail backdrop | 12,270 |
-| **Total** | **38 WebPs** | **1,731,148** |
+| `scene-0.webp` | Seguro detail illustration | 29,666 |
+| `scene-1.webp` | Normal detail illustration | 25,324 |
+| `scene-2.webp` | Atajo detail illustration | 27,706 |
+| `scene-3.webp` | Acampar detail illustration | 17,984 |
+| `scene-4.webp` | Guía detail illustration | 19,748 |
+| `scene-5.webp` | Borrar detail illustration | 21,310 |
+| `scene-6.webp` | Botas detail illustration | 20,330 |
+| **Total** | **38 WebPs** | **1,749,796** |

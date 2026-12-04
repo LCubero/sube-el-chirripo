@@ -23,12 +23,14 @@ export function cardCopy(id: number, guide = false, bootsRemaining = 0) {
     const gain = t(steps === 1 ? 'oneStep' : 'steps', '+' + steps);
     const risk = guide ? t('guidedRisk') : t('riskPercent', riskPercent(id));
     const effect = t(guide ? 'guideShort' : trails[id].descends ? 'downRule' : 'stay');
-    const detail = [boosted && t('bootsBoost', gain), guide ? t('guidePlayed') : t(trails[id].descends ? 'trailDownDetail' : 'trailStayDetail')].filter(Boolean).join(' · ');
-    return { name: t(trails[id].name), lines: [gain, risk, effect, t('restTurn')], boosted, protected: guide, detail };
+    const distance = (steps: number) => t(steps === 1 ? 'oneStep' : 'steps', steps);
+    const detail = `${t('trailDetailRule', distance(id + 1), ['1', '1–2', '1–3'][id], id + 1)} ${t(trails[id].descends ? 'trailDownDetail' : 'trailStayDetail')}`;
+    const context = [boosted ? t('detailBootsBoost', distance(steps)) : '', guide ? t('detailGuideActive') : ''];
+    return { name: t(trails[id].name), type: t('trailType'), lines: [gain, risk, effect, t('restTurn')], boosted, protected: guide, detail, context };
   }
   const [name, cost] = special[id - trails.length];
   const effect = (['restShort', 'guideShort', 'eraseShort', 'bootsShort'] as const)[id - trails.length];
-  return { name: t(name), lines: [t('steps', '+0'), t('noRisk'), t(effect), t(cost)], boosted: false, protected: false,
+  return { name: t(name), type: t('supportType'), context: [], lines: [t('steps', '+0'), t('noRisk'), t(effect), t(cost)], boosted: false, protected: false,
     detail: t((['cardRestDetail', 'cardGuideDetail', 'cardEraseDetail', 'cardBootsDetail'] as const)[id - trails.length]) };
 }
 export function cardFace(id: number, guide = false, boots = 0) {

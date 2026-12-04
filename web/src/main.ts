@@ -294,7 +294,11 @@ function showCardDetail() {
   }
   el('title-card').textContent = copy.name;
   el('card-description').textContent = copy.detail;
-  const values = [copy.gain, copy.risk, copy.cost, copy.frequency, copy.notInitial].filter(Boolean);
+  const rules = inspectedCard === 'back' ? undefined : cardCopy(inspectedCard, inspectHand && lastStats?.guide, inspectHand ? lastStats?.bootsRemaining : 0);
+  const type = el('card-type');
+  type.textContent = rules?.type ?? '';
+  type.hidden = !rules;
+  const values = [...(rules?.context ?? []), copy.frequency, copy.notInitial].filter(Boolean);
   el('card-values').hidden = !values.length;
   el('card-values').replaceChildren(...values.map(value => {
     const item = document.createElement('li');
@@ -345,15 +349,26 @@ function showCardCopy() {
 // A disabled placeholder only; never use it as the connected player's opening hand.
 const currentHand = () => lastStats?.hand ?? [0, 1, 2];
 function renderHand() {
-  const ids = currentHand();
-  if (shownHand === ids.join() && !dealPending) return;
-  shownHand = ids.join();
-  handDock.replaceChildren(...ids.map(id => cardSlots[id]));
+  const faceDown = !player || !lastStats;
+  const ids = faceDown ? [0, 1, 2] : currentHand();
+  const slots = ids.map(id => cardSlots[id]);
+  handDock.dataset.faceDown = String(faceDown);
+  for (const slot of slots) {
+    const back = slot.children[1];
+    back.setAttribute('aria-hidden', String(!faceDown));
+    back.setAttribute('role', 'img');
+    back.setAttribute('aria-label', t(player ? 'cardBack' : 'guestCardBack'));
+  }
+  const key = faceDown ? 'backs' : ids.join();
+  if (shownHand === key && !dealPending) return;
+  shownHand = key;
+  handDock.replaceChildren(...slots);
+  if (faceDown) handDock.classList.remove('deal');
   if (dealPending) {
     handDock.classList.remove('deal');
     void handDock.offsetWidth;
     // Under reduced motion no animation ends, so never leave the class behind.
-    if (document.documentElement.dataset.motion !== 'reduce') handDock.classList.add('deal');
+    if (!faceDown && document.documentElement.dataset.motion !== 'reduce') handDock.classList.add('deal');
     dealPending = false;
   }
 }

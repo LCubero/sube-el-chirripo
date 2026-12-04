@@ -1,6 +1,34 @@
 import { expect, it } from 'vitest';
-import { cardFace, isPlayable, averageTurns, describeTurn, turnCues } from './cards.ts';
+import { cardCopy, cardFace, isPlayable, averageTurns, describeTurn, turnCues } from './cards.ts';
 import type { Turn } from './bindings/src/index.js';
+import { setLocale } from './i18n.ts';
+
+it.each([
+  [0, 'Carta de sendero', '1 de 6'], [1, 'Carta de sendero', '2 de 6'],
+  [2, 'Carta de sendero', '3 de 6'], [3, 'Carta de apoyo', 'como cualquier jugada'],
+  [4, 'Carta de apoyo', 'Solo protege un sendero'], [5, 'Carta de apoyo', 'sin bajar de 0'],
+  [6, 'Carta de apoyo', 'Guía y Borrar no gastan cargas'],
+] as const)('explains card %i in its detail', (id, type, rule) => {
+  const copy = cardCopy(id);
+  expect(copy.type).toBe(type);
+  expect(copy.detail).toContain(rule);
+});
+
+it('keeps live effects separate from the base rules and translates the type', () => {
+  setLocale('en');
+  try {
+    const trail = cardCopy(2, true, 2);
+    expect(trail.type).toBe('Trail card');
+    expect(trail.detail).toContain('3 chances in 6');
+    expect(trail.context).toEqual([
+      'Boots are active: move 4 steps forward if there is no landslide.',
+      'Guide is active: this trail will not have a landslide.',
+    ]);
+    expect(cardCopy(6, true, 2)).toMatchObject({ type: 'Support card', context: [] });
+  } finally {
+    setLocale('es');
+  }
+});
 
 it('keeps compact card rows truthful with and without active effects', () => {
   expect(cardFace(0, true, 2).lines).toEqual(['+2 pasos', 'Riesgo 0\u00a0%', '+1 turno']);

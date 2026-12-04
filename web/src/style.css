@@ -258,7 +258,8 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   --button-edge: #8aa5b0;
   --button-shadow: inset 0 0 0 2px #092536, inset 0 3px 2px #d9edf877;
   --current-bg: linear-gradient(#123c50, #03566d 65%, #062737);
-  --primary-bg: linear-gradient(#1ca8b8, #096178 35%, #034158 77%, #0f7f90);
+  --primary-bg: linear-gradient(#096f80, #096178 35%, #034158 77%, #096f80);
+  --primary-edge: #73dce8;
   --primary-shadow: inset 0 0 0 2px #0a5162, inset 0 4px 3px #99eff455, var(--paint-lift-shadow);
 }
 :root[data-theme="light"] {
@@ -396,13 +397,11 @@ body { min-height: 100vh; background: var(--shell-bg); }
 }
 .milestones summary { cursor: pointer; font: 650 13px/1.3 system-ui; min-height: 44px; }
 .milestones h2 { display: none; }
-.milestones ol { list-style: none; margin: 0 0 8px; padding: 0; }
+.milestones ol { display: grid; gap: 8px; list-style: none; margin: 0 0 8px; padding: 0; }
 
 .milestones button {
-  --depth: 0px; display: grid; grid-template-columns: 24px minmax(0,1fr) auto;
-  align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 5px 3px;
-  color: var(--paint-text); background: none; box-shadow: none;
-  border: 0; border-top: 1px solid var(--frame-edge); border-radius: 0; text-align: start; font-size: 14px;
+  display: grid; grid-template-columns: 24px minmax(0,1fr) auto;
+  align-items: center; gap: 8px; width: 100%; text-align: start;
 }
 .milestones button[aria-current] { color: var(--paint-gold); }
 .milestone-number { display: grid; place-items: center; width: 22px; height: 22px; font-size: 11px;
@@ -506,9 +505,7 @@ body { min-height: 100vh; background: var(--shell-bg); }
 .hand-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 #selection-summary { margin: 0; font: 400 12px/1.25 system-ui; block-size: 2lh; min-width: 0;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.hand-controls button { min-height: 44px; padding: 4px; font: 700 16px var(--paint-display-font); }
 .hand-controls svg { width: 16px; height: 16px; vertical-align: middle; }
-#play-card:not(:disabled) { background: var(--primary-bg); color: white; border-color: #73dce8; box-shadow: var(--primary-shadow); }
 .banner {
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center;
   color: var(--paint-text-muted); font: 400 12px/1.25 system-ui; min-block-size: 3lh;
@@ -531,7 +528,7 @@ body { min-height: 100vh; background: var(--shell-bg); }
   .climb-hud { padding: 9px; gap: 10px; }
 }
 @media (max-width: 640px) {
-  .climb-hud { grid-template-columns: 1fr 1.2fr 1.3fr; gap: 6px; }
+  .climb-hud { grid-template-columns: 1fr 1.2fr 1.3fr; gap: 6px; min-height: 70px; }
   .dock { grid-template-columns: minmax(0,1fr); margin: 3px 8px 0; gap: 6px; }
   .hand-heading :is(.eyebrow,h2) { display: none; }
   .hand-controls { gap: 4px 8px; }
@@ -564,6 +561,8 @@ button.trail { grid-area: 1 / 1; position: relative; backface-visibility: hidden
   border: 0; border-radius: 9%;
   background: var(--card-art) center / 100% 100% no-repeat;
   opacity: 0; backface-visibility: hidden; }
+#hand[data-face-down="true"] .trail { visibility: hidden; }
+#hand[data-face-down="true"] .card-back { visibility: visible; opacity: 1; pointer-events: none; }
 button.trail:disabled { border-color: var(--button-frame); border-style: dashed; box-shadow: none; }
 :root[data-theme="light"] button.trail:disabled { color: var(--button-muted-ink); }
 
@@ -596,8 +595,6 @@ button.trail .trail-name { padding-block-end: 2px; border-block-end: 1px solid v
   color: var(--paint-text);
 }
 .catalogue-filters { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 20px; }
-.catalogue-filters button { --depth: 0px; padding: 7px 16px; font-size: 14px; background: var(--paint-text-plate); color: var(--paint-text); box-shadow: none; }
-.catalogue-filters [aria-pressed="true"] { color: var(--paint-gold); border-color: currentColor; background: var(--paint-plate); }
 .catalogue-cards { display: grid; max-width: 1140px; margin: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(11px,1.6vw,24px); }
 .catalogue-shelf { display: grid; place-items: center; padding: 16px 12px 20px; border: 1px solid var(--frame-edge);
   border-radius: var(--paint-plate-radius); background: var(--paint-plate); box-shadow: var(--paint-plate-shadow); }
@@ -606,10 +603,10 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .catalogue-copy { position: absolute; inset: 51% 8% 7%; display: flex; flex-direction: column; gap: .2em; justify-content: center; }
 .catalogue-copy strong { font: 700 clamp(18px,1.55vw,25px)/1.1 var(--paint-display-font); }
 .catalogue-copy span { font-size: clamp(12px,1vw,16px); line-height: 1.13; }
-.card-detail { background: var(--paint-text-plate); color: var(--paint-text); }
-.card-detail img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--paint-plate-radius); }
-.card-detail img.shared-back { object-fit: contain; }
-#card-values { padding-inline-start: 20px; }
+.card-detail img { display: block; width: min(100%, 156px); height: auto; object-fit: contain; justify-self: center; border-radius: var(--paint-plate-radius); }
+.card-detail img.shared-back { margin-inline: auto; }
+#card-values { padding-inline-start: 20px; font-size: 14px; }
+#card-type { font-size: 14px; color: var(--paint-text-muted); }
 @media (max-width: 680px) { .catalogue-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (forced-colors: active) { :is(button.trail, .shelf-card) { border-color: ButtonText; } }
 .expedition-heading { margin-bottom: 22px;
@@ -716,15 +713,6 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .guide-notes div { display: flex; align-items: center; gap: 12px; }
 .guide-notes p { margin: 0; }
 .guide-notes svg { flex: none; width: 22px; height: 22px; color: var(--paint-gold); }
-.summit-actions button,.hand-controls button {
-  --depth: 0px; background: var(--button-bg); color: var(--paint-text);
-  border: 1px solid var(--button-edge); box-shadow: var(--button-shadow);
-  font: 700 16px var(--paint-display-font);
-}
-#next-climb:not(:disabled) {
-  background: var(--primary-bg); color: white; border-color: #73dce8; box-shadow: var(--primary-shadow);
-}
-.hand-controls button:disabled { border-style: dashed; color: var(--paint-text-muted); }
 .full-rules summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
 .full-rules table { width: 100%; margin-block: 8px; border-collapse: collapse; table-layout: fixed; overflow-wrap: anywhere; }
 .full-rules :is(th, td) { padding: 6px 4px; border-bottom: 1px solid var(--paint-edge); text-align: start; }
@@ -794,7 +782,6 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .summit-flag .flag-icon { display: block; width: 50px; height: 62px; }
 .summit-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 4; }
 .summit-actions,.summit-rewards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.summit-actions button { padding-inline: 12px; font: 700 16px var(--paint-display-font); }
 
 .summit-rewards { margin: 0; padding: 12px 0; list-style: none; border-block: 1px solid var(--paint-edge); }
 .summit-rewards li { padding-inline: 8px; color: var(--paint-gold); font-weight: 750; }
@@ -819,48 +806,32 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .recovery-warning a { min-height: 44px; }
 
 dialog { width: min(540px,calc(100% - 24px)); max-height: calc(100svh - 24px); padding: 0; border: 1px solid var(--line);
-  border-radius: 12px; background: var(--bg); color: var(--ink); }
+  border-radius: var(--paint-plate-radius); background: var(--paint-text-plate); color: var(--paint-text); box-shadow: var(--paint-plate-shadow); }
 dialog::backdrop { background: #13181ab8; }
 .panel-head { position: sticky; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center;
-  gap: 12px; padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  gap: 12px; padding: 12px 16px; background: var(--paint-text-plate); border-bottom: 1px solid var(--line); }
 .panel-head h2 { font-size: 20px; }
 .sheet { display: grid; gap: 12px; padding: 16px; }
-dialog#panel-summit {
-  width: min(100% - 24px, 960px); margin: auto; border-radius: 13px; color: #f9f4e7;
-  background: linear-gradient(270deg,#041a2a66, transparent), linear-gradient(0deg,#041926,#062236bd 45%,transparent), var(--hero-art) center / cover;
-  border-color: var(--paint-gold);
-}
-#panel-summit .summit-head { position: relative; background: none; }
-#panel-summit .summit-sheet {
-  width: min(100% - 20px,620px); margin: 0 auto clamp(18px,5vw,62px); padding: 23px 20px;
-  background: linear-gradient(125deg,#0c2939ee,#071b29dd); color: #f9f4e7;
-  border: 1px solid #d4b675; border-radius: 10px; box-shadow: inset 0 0 0 3px #051b29;
-}
-#panel-summit :is(.eyebrow,.summit-rewards li,#new-record) { color: #eed699; }
-.summit-head { justify-content: end; background: var(--paint-text-plate); border: 0; padding-bottom: 4px; }
-.summit-sheet { text-align: center; padding-top: 4px; }
+.summit-sheet { text-align: center; }
 .summit-sheet p { margin: 0; }
 .summit-sheet .eyebrow { color: var(--paint-gold); }
 .summit-laurel { width: 70px; height: 48px; object-fit: contain; justify-self: center; }
-#title-summit { margin: 0; color: inherit; font: 700 clamp(36px, 3.7vw, 62px)/1 var(--paint-display-font); }
 .panel-title { display: flex; gap: 8px; align-items: center; }
 .panel-icon { width: 20px; height: 20px; flex: none; color: var(--accent); }
-.preferences { display: grid; }
+.preferences { display: grid; gap: 12px; }
 .preference-row {
-  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px;
-  align-items: center; min-height: 44px; padding: 12px 0; border-bottom: 1px solid var(--line);
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px;
+  align-items: center; padding: 12px; border: 1px solid var(--paint-edge);
+  border-radius: var(--paint-plate-radius); background: var(--paint-plate);
 }
-.preference-row:first-child { padding-top: 0; }
+@media (max-width: 480px) {
+  .preference-row { grid-template-columns: 20px minmax(0, 1fr); }
+  .preference-row > :last-child { grid-column: 2; justify-self: start; }
+}
 .preference-copy { display: grid; gap: 4px; }
 .preference-copy label { font-weight: 700; }
 .preference-copy p { color: var(--muted); }
 .preference-choices { display: flex; gap: 8px; flex-wrap: wrap; }
-.preference-row button { padding-inline: 8px; }
-.preference-row button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -4px; }
-.preference-row button:focus-visible { outline-offset: 3px; }
-@media (forced-colors: active) {
-  .preference-row button[aria-pressed="true"] { outline-color: Highlight; }
-}
 .sheet :is(p,table,dt,dd) { font-size: 14px; }
 .sheet table { width: 100%; border-collapse: collapse; }
 .sheet :is(th,td) { padding: 6px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -901,7 +872,6 @@ dialog#panel-summit {
 .passport .profile-status { margin: 0; }
 .nick-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .nick-actions button { min-height: 44px; padding-inline: 12px; font: 700 15px/1.2 var(--paint-display-font); }
-#save-nick:not(:disabled) { --face: var(--paint-aqua); --face-end: color-mix(in srgb, var(--paint-aqua) 92%, var(--paint-text)); --control-ink: var(--paint-text-plate); }
 .player-stats dd { font-size: 20px; font-weight: 800; color: var(--accent); }
 @media (width < 1024px) {
   .climb-record .stat-icon { display: none; }
@@ -1006,9 +976,35 @@ button.trail:disabled .card-highlight { color: var(--accent); }
 button.shelf-card[data-type="back"] { background-size: 103% 111%; }
 button.trail:disabled:has(.face-copy) { border-color: var(--button-frame); border-style: dashed; }
 #detail-front { width: 100%; aspect-ratio: 128 / 187; }
-.card-detail-art { display: grid; grid-template-columns: minmax(95px, 135px) minmax(0,1fr); gap: 12px; align-items: center; }
+.card-detail-art { display: grid; grid-template-columns: minmax(95px, 135px) minmax(0, 156px); gap: 12px; align-items: center; justify-content: center; }
 .card-detail-art:has(.shared-back) { display: block; }
-.card-pagination { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.card-pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* Painted controls: secondary by default, aqua for primary/selected, rust for danger. */
+:is(dialog, .hand-controls, .nick-actions, .wallet-install-notice, .catalogue-filters, .milestones) button,
+#save-flag {
+  --depth: 0px;
+  font: 700 15px/1.2 var(--paint-display-font);
+  padding: 6px 12px;
+  border: 1px solid var(--button-edge);
+  border-radius: 13px;
+  color: var(--paint-text);
+  background: var(--button-bg);
+  box-shadow: var(--button-shadow);
+}
+:is(#play-card, #next-climb, #save-nick, #save-flag, dialog button[aria-pressed="true"], .catalogue-filters button[aria-pressed="true"]):not(:disabled) {
+  color: white; background: var(--primary-bg); border-color: var(--primary-edge); box-shadow: var(--primary-shadow);
+}
+#confirm-abandon:not(:disabled) { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
+:is(dialog, .hand-controls, .nick-actions, .wallet-install-notice, .catalogue-filters, .milestones) button:disabled,
+#save-flag:disabled {
+  border-style: dashed; color: var(--button-muted-ink); background: var(--button-muted-face); box-shadow: none;
+}
+@media (forced-colors: active) {
+  :is(dialog, .hand-controls, .nick-actions, .wallet-install-notice, .catalogue-filters, .milestones) button[aria-pressed="true"] {
+    outline: 2px solid Highlight; outline-offset: -4px;
+  }
+}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) :is(.trail, button.shelf-card):not(:disabled) { transition: transform 200ms ease-out; }
   :root:not([data-motion="reduce"]) :is(.trail, button.shelf-card):not(:disabled):hover { transform: translateY(-3px); }

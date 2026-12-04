@@ -14,18 +14,18 @@ it.each(['es', 'en'] as const)('describes all deck entries in %s', language => {
   setLocale(language);
   const cards = [0, 1, 2, 3, 4, 5, 6].map(id => detailCopy(id));
   expect(cards.map(card => card.frequency)).toEqual([10, 34, 26, 21, 3, 3, 3].map(weight =>
-    language === 'es' ? `Aparece ${weight} % · Frecuencia en el mazo` : `Appears ${weight}% · Deck frequency`));
+    language === 'es' ? `${weight} % al sacar la primera carta si pueden salir las siete` : `${weight}% on the first draw if all seven cards can appear`));
   expect(cards.map(card => Boolean(card.notInitial))).toEqual([false, false, false, false, true, true, true]);
   expect(cards.map(card => card.risk.match(/\d+/)?.[0])).toEqual(['17', '33', '50', undefined, undefined, undefined, undefined]);
   expect(cards.map(card => card.cost)).toEqual((language === 'es' ?
     ['+1 turno', '+1 turno', '+1 turno', '+1 turno', '0 turnos', '−1 turno', '+1 turno'] :
     ['+1 turn', '+1 turn', '+1 turn', '+1 turn', '0 turns', '−1 turn', '+1 turn']));
   for (const id of [0, 1]) expect(cards[id].detail).toMatch(language === 'es' ? /te quedas/ : /stay where you are/);
-  expect(cards[3].detail).toMatch(language === 'es' ? /una hora/ : /another hour/);
+  expect(cards[3].detail).toMatch(language === 'es' ? /cerca de una hora/ : /about an hour/);
   expect(cards[2].detail).toMatch(language === 'es' ? /bajas un paso/ : /go back one step/);
-  expect(cards[4].detail).toMatch(/0\s?%/);
+  expect(cards[4].detail).toMatch(language === 'es' ? /Solo protege un sendero/ : /protects only one trail/);
   expect(cards[5].detail).toMatch(language === 'es' ? /una vez por subida/ : /once per climb/);
-  expect(cards[6].detail).toMatch(language === 'es' ? /acampar o sufrir un derrumbe/ : /camping or hitting a landslide/);
+  expect(cards[6].detail).toMatch(language === 'es' ? /Acampar y los derrumbes gastan carga/ : /Camping and landslides use a charge/);
   expect(detailCopy('back')).toMatchObject({ frequency: '', risk: '', notInitial: '' });
 });
 
