@@ -59,7 +59,7 @@ Abre la URL de Vite con la ruta `/sube-el-chirripo/`. La web local usa el contra
 
 ## Contrato en Testnet
 
-**v5.2** · [`CAX6HHGJOGI6YZXBLSXSDF7YWDZ4JFVPT5LNNGK7EJE735AJXWXWQ7G4`](https://stellar.expert/explorer/testnet/contract/CAX6HHGJOGI6YZXBLSXSDF7YWDZ4JFVPT5LNNGK7EJE735AJXWXWQ7G4)
+**v5.2** · [`CAX6HHGJOGI6YZXBLSXSDF7YWDZ4JFVPT5LNNGK7EJE735AJXWXWQ7G4`](https://stellar.expert/explorer/testnet/contract/CAX6HHGJOGI6YZXBLSXSDF7YWDZ4JFVPT5LNNGK7EJE735AJXWXWQ7G4) · [Transacción de despliegue](https://stellar.expert/explorer/testnet/tx/db8a2193f6795284f38d3a2b9a581d21528edaaccf508eb8a578131e0c4470bd)
 
 ### Reloj de juego y TTL
 
