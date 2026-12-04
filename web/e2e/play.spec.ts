@@ -276,6 +276,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await expect(page.locator('#stat-best')).toHaveText(/^\d+ turnos$/);
       const nick = `QA ${Date.now().toString(36)}`;
       const before = submissions.attempted;
+      await page.locator('#edit-nick').click();
       await page.locator('#nick').fill('Ñandú');
       await expect(page.locator('#save-nick')).toBeDisabled();
       await expect(page.locator('#nick')).toHaveAttribute('aria-invalid', 'true');
@@ -284,7 +285,7 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await page.locator('#save-nick').click();
       await expect(page.locator('#nick-status')).toContainText('Apodo guardado.', { timeout: 60_000 });
       await expect(page.locator('.menu [data-destination="profile"]')).toHaveAttribute('aria-current', 'page');
-      await expect(page.locator('#nick')).toBeEnabled();
+      await expect(page.locator('#panel-nick')).toBeHidden();
       expect(submissions.attempted - before).toBe(1);
       submissions.confirmed++;
       await navigate('ranking');
@@ -292,11 +293,15 @@ test('play Chirripó on Stellar Testnet', async ({ page }, info) => {
       await expect(row.getByText(nick, { exact: true })).toBeVisible();
       await expect(row.getByText('Tú', { exact: true })).toBeVisible();
       await navigate('profile');
+      await page.locator('#edit-nick').click();
       await page.locator('#remove-nick').click();
       await page.locator('#confirm-remove-nick').click();
       await expect(page.locator('#nick-status')).toContainText('Apodo quitado.', { timeout: 60_000 });
+      await expect(page.locator('#panel-remove-nick')).toBeHidden();
+      await page.locator('#edit-nick').click();
       await expect(page.locator('#nick')).toHaveValue('');
       await expect(page.locator('#remove-nick')).toBeHidden();
+      await page.locator('#cancel-nick').click();
       await expect(page.locator('.menu [data-destination="profile"]')).toHaveAttribute('aria-current', 'page');
       expect(submissions.attempted - before).toBe(2);
       submissions.confirmed++;

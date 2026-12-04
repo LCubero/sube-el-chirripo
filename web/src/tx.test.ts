@@ -228,6 +228,9 @@ describe('write controls', () => {
     withWriteControls(async ({ node, player, stats, act, flush }) => {
       const profile = node('panel-statistics');
       profile.hidden = false;
+      expect(node('panel-nick').open).toBe(false);
+      node('edit-nick').fire();
+      expect(node('panel-nick').open).toBe(true);
       expect(node('save-nick').disabled).toBe(true);
       node('nick').value = '  ab  ';
       node('nick').fire('input');
@@ -243,6 +246,9 @@ describe('write controls', () => {
       expect(act).not.toHaveBeenCalled();
       expect(node('nick-hint').textContent).toContain('sin tildes');
       node('cancel-nick').fire();
+      expect(node('panel-nick').open).toBe(false);
+      expect(act).not.toHaveBeenCalled();
+      node('edit-nick').fire();
       expect(node('nick').value).toBe(stats.nick ?? '');
       expect(node('save-nick').disabled).toBe(true);
       expect(profile.hidden).toBe(false);
@@ -251,7 +257,9 @@ describe('write controls', () => {
       expect(node('nick-count').textContent).toBe('11/16');
       expect(node('save-nick').disabled).toBe(false);
       node('nick-form').fire('submit');
+      node('nick-form').fire('submit');
       await flush();
+      expect(node('panel-nick').open).toBe(false);
       expect(act).toHaveBeenCalledExactlyOnceWith({ method: 'set_nick', player, nick: 'Pura Vida_5' }, expect.any(Function));
       expect(profile.hidden).toBe(false);
       expect(node('nick-status').dataset.tone).toBe('safe');
@@ -274,7 +282,12 @@ describe('write controls', () => {
         sending = node('nick-status-title').textContent;
         if (rejected) throw new WalletError('signatureRejected');
       });
-      node('panel-remove-nick').showModal();
+      node('edit-nick').fire();
+      node('remove-nick').fire();
+      expect(node('panel-nick').open).toBe(false);
+      expect(node('panel-remove-nick').open).toBe(true);
+      expect(act).not.toHaveBeenCalled();
+      node('confirm-remove-nick').fire();
       node('confirm-remove-nick').fire();
       await flush();
       expect(act).toHaveBeenCalledExactlyOnceWith({ method: 'clear_nick', player }, expect.any(Function));

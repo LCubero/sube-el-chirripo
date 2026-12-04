@@ -7,6 +7,7 @@
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false"><defs>
 <symbol id="i-mountain" viewBox="0 0 24 24"><path d="m2 20 7-13 4 6 3-9 6 16H2Zm5-9 2 3 2-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4L4 16Zm10-10 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
 <symbol id="i-die" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 7h.01m10 0h.01m-5 5h.01m-5 5h.01m10 0h.01" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
 <symbol id="i-counter" viewBox="0 0 24 24"><path d="M5 5v14M10 5v14M15 5v14M20 5v14M3 16l18-8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
@@ -176,25 +177,30 @@
 </div></div></section>
 <section id="panel-statistics" class="expedition-screen" aria-labelledby="title-statistics" hidden>
 <header class="expedition-heading"><div class="screen-heading"><svg aria-hidden="true"><use href="#i-flag"/></svg><h2 id="title-statistics" tabindex="-1" data-msg="expedition"></h2></div><p data-msg="profileHeadingHint"></p></header>
-<div class="expedition-layout"><div class="expedition-plate passport">
+<div class="expedition-layout"><div class="passport-column"><div class="expedition-plate passport">
 <div id="profile-identity" class="profile-identity" hidden><img data-expedition-art="avatar" alt=""><h3 id="profile-name"></h3><div id="profile-banner"></div></div>
 <div id="expedition-connect-note"><h3 data-msg="passportGuest"></h3><p data-msg="expeditionDetail"></p></div>
-<form id="nick-form" class="nick-form" hidden>
-<div class="nick-label"><label for="nick" data-msg="nick"></label><span id="nick-count"></span></div>
-<p id="nick-help" data-msg="nickHelp"></p>
-<input id="nick" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nick-help nick-hint nick-count" disabled>
-<p id="nick-hint" aria-live="polite"></p>
-<div class="nick-actions"><button id="save-nick" type="submit" data-msg="saveNick" disabled></button><button id="cancel-nick" type="button" data-msg="cancelNick" disabled></button><button type="button" id="remove-nick" data-open="remove-nick" data-msg="removeNick" aria-haspopup="dialog" hidden disabled></button></div>
+<button id="edit-nick" type="button" class="icon-action" aria-haspopup="dialog" aria-controls="panel-nick" hidden><svg aria-hidden="true"><use href="#i-pencil"/></svg><span data-msg="editNick"></span></button>
+</div>
 <div id="nick-status" class="profile-status" role="status" aria-live="polite" aria-atomic="true" hidden>
 <svg aria-hidden="true"><use id="nick-status-icon"/></svg><strong id="nick-status-title"></strong><p id="nick-status-detail"></p>
 </div>
-</form></div>
+</div>
 <div class="expedition-stack">
 <div class="expedition-plate"><dl class="profile-totals"><div><dt><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="summits"></span></dt><dd id="stat-flags"></dd></div><div><dt><svg aria-hidden="true"><use href="#i-bird"/></svg><span data-msg="statBirds"></span></dt><dd id="stat-quetzals"></dd></div><div><dt><svg aria-hidden="true"><use href="#i-trophy"/></svg><span data-msg="statBest"></span></dt><dd id="stat-best"></dd></div></dl></div>
 <div class="expedition-plate"><fieldset class="picker" id="picker" disabled><legend data-msg="yourFlag"></legend><div id="flag-options" class="flag-options"></div><button type="button" class="icon-action" id="save-flag"><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="saveFlag"></span></button></fieldset><div id="flag-status" class="profile-status" role="status" aria-live="polite" aria-atomic="true" hidden>
 <svg aria-hidden="true"><use id="flag-status-icon"/></svg><strong id="flag-status-title"></strong><p id="flag-status-detail"></p>
 </div></div>
 <div class="expedition-plate"><dl class="player-stats"><div><dt data-msg="turnsTotal"></dt><dd id="stat-turns_total"></dd></div><div><dt data-msg="slides"></dt><dd id="stat-landslides"></dd></div><div><dt data-msg="rests"></dt><dd id="stat-rests"></dd></div><div><dt data-msg="falls"></dt><dd id="stat-falls"></dd></div><div><dt data-msg="shinies"></dt><dd id="stat-shinies"></dd></div><div><dt data-msg="guides"></dt><dd id="stat-guides"></dd></div><div><dt data-msg="erases"></dt><dd id="stat-erases"></dd></div><div><dt data-msg="boots"></dt><dd id="stat-boots"></dd></div><div><dt data-msg="average"></dt><dd id="stat-average"></dd></div></dl><p class="note" data-msg="averageNote"></p></div></div></div></section>
+<dialog id="panel-nick" aria-labelledby="title-nick" aria-describedby="nick-help">
+<header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-pencil"/></svg><h2 id="title-nick" data-msg="yourNick"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header>
+<form id="nick-form" class="sheet">
+<p id="nick-help" data-msg="nickHelp"></p>
+<div class="nick-label"><label for="nick" data-msg="nick"></label><span id="nick-count"></span></div>
+<input id="nick" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nick-hint nick-count" disabled>
+<p id="nick-hint" aria-live="polite"></p>
+<footer class="nick-actions"><button id="save-nick" type="submit" data-msg="saveNick" disabled></button><button id="cancel-nick" type="button" data-msg="cancelNick"></button><button type="button" id="remove-nick" data-msg="removeNick" aria-haspopup="dialog" aria-controls="panel-remove-nick" hidden disabled></button></footer>
+</form></dialog>
 <dialog id="panel-options" aria-labelledby="title-options"><header class="panel-head"><div class="panel-title"><svg class="panel-icon" aria-hidden="true"><use href="#i-gear"/></svg><h2 id="title-options" data-msg="options"></h2></div><button type="button" class="icon-action" data-close data-label="close" autofocus>×</button></header><div class="sheet"><div class="preferences">
 <div class="preference-row "><svg class="panel-icon" aria-hidden="true"><use href="#i-sun"/></svg><div class="preference-copy"><strong data-msg="theme"></strong><p data-msg="themeHelp"></p></div><div class="preference-choices" role="group" data-label="theme"><button type="button" id="theme-dark" aria-pressed="false" data-msg="themeDark"></button><button type="button" id="theme-light" aria-pressed="false" data-msg="themeLight"></button></div></div>
 <div class="preference-row "><svg class="panel-icon" aria-hidden="true"><use href="#i-info"/></svg><div class="preference-copy"><strong data-msg="language"></strong><p data-msg="languageHelp"></p></div><div class="preference-choices" role="group" data-label="language"><button type="button" id="lang-es" aria-pressed="false" lang="es" aria-label="Español">ES</button><button type="button" id="lang-en" aria-pressed="false" lang="en" aria-label="English">EN</button></div></div>

@@ -192,7 +192,8 @@ const picker = el<HTMLFieldSetElement>('picker');
 const saveFlag = el<HTMLButtonElement>('save-flag');
 const nickInput = el<HTMLInputElement>('nick');
 const saveNick = el<HTMLButtonElement>('save-nick');
-const cancelNick = el<HTMLButtonElement>('cancel-nick');
+const editNick = el<HTMLButtonElement>('edit-nick');
+const nickPanel = el<HTMLDialogElement>('panel-nick');
 const removeNick = el<HTMLButtonElement>('remove-nick');
 const confirmRemoveNick = el<HTMLButtonElement>('confirm-remove-nick');
 const removeNickPanel = el<HTMLDialogElement>('panel-remove-nick');
@@ -201,7 +202,7 @@ let nickEdited = false;
 let confirmedNick: string | undefined;
 const savedNick = () => confirmedNick ?? lastStats?.nick ?? '';
 function syncNickEditor() {
-  nickForm.hidden = !player;
+  editNick.hidden = !player;
   nickInput.disabled = pending || !player || !testnet || !lastStats;
   if (!nickEdited) nickInput.value = savedNick();
   const draft = nickInput.value;
@@ -214,7 +215,6 @@ function syncNickEditor() {
   el('nick-count').textContent = `${length}/16`;
   nickInput.setAttribute('aria-invalid', String(invalid));
   saveNick.disabled = nickInput.disabled || validNick === null || validNick === savedNick();
-  cancelNick.disabled = nickInput.disabled || !nickEdited;
   removeNick.hidden = !savedNick();
   confirmRemoveNick.disabled = removeNick.disabled = nickInput.disabled || removeNick.hidden || Boolean(uncertain);
 }
@@ -986,25 +986,38 @@ nickInput.addEventListener('input', () => {
   nickEdited = true;
   syncNickEditor();
 });
-cancelNick.addEventListener('click', () => {
+editNick.addEventListener('click', () => {
+  if (editNick.hidden || nickPanel.open) return;
   nickEdited = false;
   syncNickEditor();
-  nickInput.focus();
+  editNick.focus(); // Native close restores focus to this button, including on Safari.
+  nickPanel.showModal();
+});
+el('cancel-nick').addEventListener('click', () => nickPanel.close());
+nickPanel.addEventListener('close', () => {
+  if (nickPanel.open) return; // A queued close event must not reset a reopened editor.
+  nickEdited = false;
+  syncNickEditor();
 });
 nickForm.addEventListener('submit', event => {
   event.preventDefault();
   const nick = validateNick(nickInput.value);
-  if (saveNick.disabled || nick === null || nick === savedNick()) return;
+  if (!nickPanel.open || saveNick.disabled || nick === null || nick === savedNick()) return;
+  nickPanel.close();
   void runAction(player => ({ method: 'set_nick', player, nick }));
 });
 
-async function clearNick() {
+removeNick.addEventListener('click', () => {
+  if (!nickPanel.open || removeNick.disabled) return;
+  nickPanel.close();
+  editNick.focus();
+  removeNickPanel.showModal();
+});
+confirmRemoveNick.addEventListener('click', () => {
   if (!removeNickPanel.open || confirmRemoveNick.disabled) return;
   removeNickPanel.close();
-  await runAction(player => ({ method: 'clear_nick', player }));
-  if (screen === 'profile' && document.activeElement === document.body && !nickInput.disabled) nickInput.focus();
-}
-confirmRemoveNick.addEventListener('click', () => void clearNick());
+  void runAction(player => ({ method: 'clear_nick', player }));
+});
 
 for (const panel of document.querySelectorAll<HTMLDialogElement>('dialog')) {
   const openers = [...document.querySelectorAll<HTMLButtonElement>(`[data-open="${panel.id.slice('panel-'.length)}"]`)];

@@ -668,7 +668,8 @@ button.shelf-card { position: relative; display: block; width: min(100%,175px); 
 .expedition-plate.passport { display: grid; gap: 16px; padding: 16px; background: var(--paint-text-plate); color: var(--paint-text); }
 .profile-identity > img { width: 72px; height: 72px; margin: 0;
   border: 2px solid var(--paint-gold); border-radius: 50%; box-shadow: 0 0 0 3px var(--paint-edge); }
-.passport .nick-form { display: grid; gap: 8px; padding-block-start: 16px; border-block-start: 1px solid var(--paint-edge); }
+#edit-nick { justify-self: center; }
+.passport-column { min-width: 0; }
 .passport h3, .passport p { margin: 0; }
 #expedition-connect-note { display: grid; gap: 8px; font-size: 14px; }
 #expedition-connect-note h3 { font: 700 22px var(--paint-display-font); color: var(--paint-gold); }
@@ -850,7 +851,7 @@ dialog::backdrop { background: #13181ab8; }
 }
 .nick-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; }
 #nick-count { font-size: 13px; font-variant-numeric: tabular-nums; }
-#nick-help, #nick-hint { font-size: 13px; line-height: 1.4; }
+#nick-help, #nick-hint { margin: 0; font-size: 13px; line-height: 1.4; }
 #nick { min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--paint-aqua); border-radius: 12px;
   background: var(--paint-text-plate); color: var(--paint-text); font: inherit; }
 #nick:focus-visible { outline: 2px solid var(--paint-aqua); outline-offset: 2px; }
@@ -869,7 +870,6 @@ dialog::backdrop { background: #13181ab8; }
 .profile-status > svg { width: 18px; height: 18px; justify-self: center; }
 .profile-status[data-rolling="true"] > svg { animation: die-tumble 520ms ease-in-out infinite; }
 .profile-status > p { grid-column: 2; margin: 0; }
-.passport .profile-status { margin: 0; }
 .nick-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 #remove-nick { grid-column: 1 / -1; justify-self: start; }
 .nick-actions button { min-height: 44px; padding-inline: 12px; font: 700 15px/1.2 var(--paint-display-font); }
@@ -983,7 +983,7 @@ button.trail:disabled:has(.face-copy) { border-color: var(--button-frame); borde
 
 /* Painted controls: secondary by default, aqua for primary/selected, rust for danger. */
 :is(dialog, .hand-controls, .nick-actions, .wallet-install-notice, .catalogue-filters, .milestones) button,
-#save-flag {
+#save-flag, #edit-nick {
   --depth: 0px;
   font: 700 15px/1.2 var(--paint-display-font);
   padding: 6px 12px;
@@ -996,7 +996,8 @@ button.trail:disabled:has(.face-copy) { border-color: var(--button-frame); borde
 :is(#play-card, #next-climb, #save-nick, #save-flag, dialog button[aria-pressed="true"], .catalogue-filters button[aria-pressed="true"]):not(:disabled) {
   color: white; background: var(--primary-bg); border-color: var(--primary-edge); box-shadow: var(--primary-shadow);
 }
-:is(#confirm-abandon, #confirm-remove-nick, #remove-nick):not(:disabled) { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
+:is(#confirm-abandon, #confirm-remove-nick):not(:disabled) { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
+#remove-nick:not(:disabled) { color: var(--danger); background: none; border-color: transparent; box-shadow: none; text-decoration: underline; }
 :is(dialog, .hand-controls, .nick-actions, .wallet-install-notice, .catalogue-filters, .milestones) button:disabled,
 #save-flag:disabled {
   border-style: dashed; color: var(--button-muted-ink); background: var(--button-muted-face); box-shadow: none;
