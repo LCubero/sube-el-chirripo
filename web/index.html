@@ -44,8 +44,8 @@
 <button type="button" class="icon-action" data-destination="home" data-label="navHome" aria-current="page"><svg aria-hidden="true"><use href="#ref-peak"/></svg><span data-msg="navHome"></span></button>
 <button type="button" class="icon-action" data-destination="game" data-label="navGame"><svg aria-hidden="true"><use href="#i-tent"/></svg><span data-msg="navGame"></span></button>
 <button type="button" class="icon-action" data-destination="cards" data-label="navCards"><svg aria-hidden="true"><use href="#ref-book"/></svg><span data-msg="navCards"></span></button>
-<button type="button" class="icon-action" data-destination="ranking" data-label="navRanking"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span data-msg="navRanking"></span></button>
-<button type="button" class="icon-action" data-destination="profile" data-label="navProfile"><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="navProfile"></span></button>
+<button type="button" class="icon-action" data-destination="ranking" data-hide-in-trial data-label="navRanking"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span data-msg="navRanking"></span></button>
+<button type="button" class="icon-action" data-destination="profile" data-hide-in-trial data-label="navProfile"><svg aria-hidden="true"><use href="#i-flag"/></svg><span data-msg="navProfile"></span></button>
 <button type="button" class="icon-action" data-destination="guide" data-label="navGuide"><svg aria-hidden="true"><use href="#ref-spark"/></svg><span data-msg="navGuide"></span></button>
 </nav>
 <div class="session">
@@ -54,6 +54,10 @@
 <button type="button" class="icon-action" id="header-wallet"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span data-msg="connectShort"></span></button>
 </div>
 </header>
+<aside id="trial-notice" hidden>
+<p role="status" data-msg="trialNotice"></p>
+<button id="trial-connect" type="button" data-msg="headerConnect"></button>
+</aside>
 <aside id="wallet-install-notice" class="wallet-install-notice" hidden>
 <p role="status" data-msg="missing"></p>
 <a href="https://varialwallet.com/" target="_blank" rel="noopener noreferrer" data-msg="introInstall"></a>
@@ -68,6 +72,7 @@
 <p class="intro-pitch" data-msg="introPitch"></p>
 <div class="intro-links">
 <button id="intro-connect" class="connect" type="button"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span data-msg="headerConnect"></span></button>
+<button id="intro-trial" type="button"><svg aria-hidden="true"><use href="#i-tent"/></svg><span data-msg="tryTrial"></span></button>
 <button id="intro-play" class="connect" type="button" hidden><svg aria-hidden="true"><use href="#i-tent"/></svg><span data-msg="heroPlay"></span></button>
 <button type="button" data-destination="guide"><svg aria-hidden="true"><use href="#ref-spark"/></svg><span data-msg="guideTitle"></span></button>
 </div>
@@ -77,8 +82,8 @@
 </div>
 <div class="intro-tiles">
 <button type="button" class="icon-action" data-destination="cards"><svg aria-hidden="true"><use href="#ref-book"/></svg><span><strong data-msg="tileCards"></strong><small data-msg="tileCardsDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-<button type="button" class="icon-action" data-destination="profile"><svg aria-hidden="true"><use href="#i-flag"/></svg><span><strong data-msg="tileProfile"></strong><small data-msg="tileProfileDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-<button type="button" class="icon-action" data-destination="ranking"><svg aria-hidden="true"><use href="#i-trophy"/></svg><span><strong data-msg="navRanking"></strong><small data-msg="tileRankingDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+<button type="button" class="icon-action" data-destination="profile" data-hide-in-trial><svg aria-hidden="true"><use href="#i-flag"/></svg><span><strong data-msg="tileProfile"></strong><small data-msg="tileProfileDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+<button type="button" class="icon-action" data-destination="ranking" data-hide-in-trial><svg aria-hidden="true"><use href="#i-trophy"/></svg><span><strong data-msg="navRanking"></strong><small data-msg="tileRankingDetail"></small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
 </div>
 </section>
 <section id="catalogue" class="catalogue" aria-labelledby="catalogue-title" hidden>
@@ -94,7 +99,7 @@
 <header class="expedition-heading"><div class="screen-heading"><svg aria-hidden="true"><use href="#i-tent"/></svg><h2 id="camp"></h2></div><p><span id="altitude"></span> · <strong id="step-count"></strong><span id="towards" hidden></span></p></header>
 <div class="climb-hud">
 <div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-counter"/></svg><div class="stat-content"><span class="stat-label" data-msg="turns"></span><strong class="stat-value" id="turns"></strong></div></div>
-<div class="stat"><svg class="stat-icon" aria-hidden="true"><use href="#i-clock"/></svg><div class="stat-content"><span class="stat-label" data-msg="time"></span><strong class="stat-value" id="time"></strong></div></div>
+<div class="stat" data-hide-in-trial><svg class="stat-icon" aria-hidden="true"><use href="#i-clock"/></svg><div class="stat-content"><span class="stat-label" data-msg="time"></span><strong class="stat-value" id="time"></strong></div></div>
 <div class="stat effects" aria-live="polite"><span class="stat-label" data-msg="activeEffects"></span><div class="effect-values"><span class="bonus"><svg aria-hidden="true"><use href="#i-check"/></svg><span id="bonus-guide"></span></span><span class="bonus"><svg aria-hidden="true"><use href="#i-boots"/></svg><span id="bonus-boots"></span></span><span class="bonus"><svg aria-hidden="true"><use href="#i-counter"/></svg><span id="bonus-erased"></span></span><span id="bonus-none" data-msg="noEffects"></span></div></div>
 </div>
 </section>
@@ -157,7 +162,7 @@
 <ul class="summit-rewards"><li><svg aria-hidden="true"><use href="#i-tent"/></svg><span id="summit-altitude"></span></li><li><svg aria-hidden="true"><use href="#i-flag"/></svg><span id="summit-flag-number"></span></li><li hidden><svg aria-hidden="true"><use href="#i-bird"/></svg><span id="summit-birds"></span></li><li hidden><svg aria-hidden="true"><use href="#i-bird"/></svg><span id="summit-shinies"></span></li></ul>
 <p id="summit-sighting" class="sighting" hidden></p>
 <p id="unknown-sightings" class="note" data-msg="sightingsUnknown" hidden></p>
-<div class="summit-actions"><button type="button" class="connect" id="next-climb" data-msg="nextClimb"></button><button type="button" id="summit-ranking" data-msg="introRanking"></button></div>
+<div class="summit-actions"><button type="button" class="connect" id="next-climb" data-msg="nextClimb"></button><button type="button" id="summit-ranking" data-hide-in-trial data-msg="introRanking"></button></div>
 </div></dialog>
 <section id="panel-ranking" class="expedition-screen" aria-labelledby="title-ranking" hidden>
 <header class="expedition-heading"><div class="screen-heading"><svg aria-hidden="true"><use href="#i-trophy"/></svg><h2 id="title-ranking" tabindex="-1" data-msg="boardTop"></h2></div><p data-msg="rankingHeadingHint"></p></header>

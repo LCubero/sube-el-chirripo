@@ -12,6 +12,8 @@ Un minijuego de cartas que convierte la ruta real de San Gerardo de Rivas a la c
 
 ## Cómo se juega
 
+**Probar sin cuenta.** Desde Inicio puedes jugar al instante en una simulación: no necesitas Varial ni firmar, nada se guarda y el azar lo pone tu navegador. La partida real usa Varial y el contrato de Stellar.
+
 1. **Conecta Varial.** Selecciona Testnet, consigue XLM de prueba con Friendbot para las comisiones y pulsa **Conectar Varial** en Inicio.
 2. **Elige una carta.** Tienes tres en la mano: toma un sendero o usa un apoyo si te salió.
 3. **Juega y firma.** Pulsa **Jugar carta**, firma en Varial y espera la confirmación para ver el resultado y la mano siguiente.

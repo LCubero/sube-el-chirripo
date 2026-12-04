@@ -18,6 +18,7 @@ import { setupMilestonePanel } from './milestone-panel.ts';
 import { animateMarker, animateLandslide, animateSummit, animateQuetzal, showDie } from './effects.ts';
 import { shouldReduceMotion } from './preferences.ts';
 import { createSound } from './sound.ts';
+import { newSim, simAbandon, simPlay, SimRejected, simStats, type SimState } from './sim.ts';
 import { connectWallet, disconnectWallet, onTestnet, WalletError, WrongNetworkError } from './wallet.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -47,10 +48,12 @@ const introPlay = el<HTMLButtonElement>('intro-play');
 const introPlayLabel = introPlay.querySelector('span')!;
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('.menu [data-destination]')];
 const screens = { home: 'intro', cards: 'catalogue', ranking: 'panel-ranking', profile: 'panel-statistics', guide: 'panel-help' } as const;
+let sim: SimState | undefined;
 let screen = initialScreen;
 let rankingOrigin: HTMLElement | undefined;
 
 function showScreen(destination: Destination) {
+  if (sim && (destination === 'ranking' || destination === 'profile')) return;
   screen = navigate(screen, destination);
   for (const [key, id] of Object.entries(screens)) el(id).hidden = screen !== key;
   game.classList.toggle('show-intro', screen !== 'game');
@@ -425,14 +428,20 @@ function renderBanner() {
 }
 
 function syncControls() {
-  const walletAction = player ? 'disconnect' : 'connectShort';
+  const trial = Boolean(sim);
+  document.documentElement.dataset.trial = String(trial);
+  el('trial-notice').hidden = !trial;
+  for (const node of document.querySelectorAll<HTMLElement>('[data-hide-in-trial]')) node.hidden = trial;
+  el('intro-trial').hidden = Boolean(player);
+  el<HTMLButtonElement>('intro-trial').disabled = pending;
+  const walletAction = trial ? 'exitTrial' : player ? 'disconnect' : 'connectShort';
   const walletLabel = headerWallet.querySelector('span')!;
   walletLabel.textContent = t(walletAction);
   walletLabel.dataset.msg = walletAction;
   headerWallet.setAttribute('aria-label', walletLabel.textContent);
   headerWallet.querySelector('use')!.setAttribute('href', player ? '#i-power' : '#i-wallet');
   headerWallet.classList.toggle('disconnect', Boolean(player));
-  el('wallet-details').hidden = !player;
+  el('wallet-details').hidden = !player || trial;
   el('abandon').hidden = !player;
   introConnect.hidden = Boolean(player);
   introPlay.hidden = !player;
@@ -441,9 +450,9 @@ function syncControls() {
   introConnect.disabled = headerWallet.disabled = refresh.disabled = recheck.disabled = pending;
   el('recovery-warning').hidden = !uncertain;
   if (uncertain) explorer.href = 'https://stellar.expert/explorer/testnet/tx/' + encodeURIComponent(uncertain.error.hash);
-  el('address').hidden = refresh.hidden = !player;
+  el('address').hidden = refresh.hidden = !player || trial;
   el('address').classList.toggle('wrong', Boolean(player && !testnet));
-  el('address').textContent = player ? shorten(player) : '';
+  el('address').textContent = player && !trial ? shorten(player) : '';
   renderHand();
   selection.update(currentHand(), handVerified ? lastStats?.rev : undefined);
   el<HTMLButtonElement>('abandon').disabled = el<HTMLButtonElement>('confirm-abandon').disabled =
@@ -619,6 +628,14 @@ async function refreshBoard(ticket: number) {
 }
 
 async function refreshData(address: string | null, ticket: number) {
+  if (sim) {
+    lastStats = simStats(sim);
+    handVerified = true;
+    if (!sim.active) climbStart = { birds: sim.quetzals, shinies: sim.shinies };
+    showStats();
+    syncControls();
+    return;
+  }
   void refreshBoard(ticket);
   const stats = address ? await getStats(address) : undefined;
   if (ticket !== revision) return;
@@ -653,6 +670,7 @@ async function refreshData(address: string | null, ticket: number) {
 }
 
 async function refreshPlayer(address: string) {
+  if (sim) return refreshData(address, revision);
   const [network, updated] = await Promise.allSettled([onTestnet(), refreshData(address, revision)]);
   testnet = network.status === 'fulfilled' && network.value;
   notices = [];
@@ -668,8 +686,8 @@ async function refreshQuietly(initial = false) {
   await refreshData(player, ++revision).catch(() => {});
 }
 
-async function toggleWallet(origin: HTMLButtonElement) {
-  const fromIntro = origin === introConnect;
+async function toggleWallet(origin: HTMLButtonElement, connectFromTrial = false) {
+  const fromIntro = origin === introConnect || connectFromTrial;
   await busy(async () => {
     el<HTMLDialogElement>('panel-wallet').close();
     installNotice.hidden = install.hidden = friendbot.hidden = true;
@@ -682,7 +700,9 @@ async function toggleWallet(origin: HTMLButtonElement) {
     };
     try {
       if (player) {
-        await disconnectWallet();
+        const wasTrial = Boolean(sim);
+        if (!wasTrial) await disconnectWallet();
+        sim = undefined;
         player = null;
         testnet = false;
         lastStats = undefined;
@@ -699,7 +719,15 @@ async function toggleWallet(origin: HTMLButtonElement) {
         showStats();
         showBoard();
         setMessage('disconnected');
-        return;
+        if (wasTrial) {
+          summitSummary = undefined;
+          syncControls();
+          if (!connectFromTrial) {
+            showScreen('home');
+            el('intro-title').focus();
+          }
+        }
+        if (!wasTrial || !connectFromTrial) return;
       }
       player = await connectWallet();
       if (!player) {
@@ -722,6 +750,23 @@ async function toggleWallet(origin: HTMLButtonElement) {
 }
 headerWallet.addEventListener('click', () => void toggleWallet(headerWallet));
 introConnect.addEventListener('click', () => void toggleWallet(introConnect));
+el('trial-connect').addEventListener('click', () => {
+  if (sim) void toggleWallet(headerWallet, true).finally(() => {
+    (player && screen === 'game' ? el('game-title') : headerWallet).focus();
+  });
+});
+el('intro-trial').addEventListener('click', () => void busy(async () => {
+  if (player) return;
+  sim = newSim();
+  player = 'trial';
+  testnet = true;
+  dealPending = true;
+  installNotice.hidden = install.hidden = friendbot.hidden = true;
+  setMessage('choose');
+  showScreen('game');
+  el('game-title').focus();
+  await refreshPlayer(player);
+}));
 
 refresh.addEventListener('click', () => void busy(async () => {
   el<HTMLDialogElement>('panel-wallet').close();
@@ -791,7 +836,7 @@ function showTurn(turn: Turn, expected: bigint) {
     // Provisional display only; no play is enabled until climb() verifies the new hand.
     rev: confirmedPlayRev, shinies,
     hand: turn.hand, expires_ledger: turn.expires_ledger,
-    camp: turn.summit ? 0 : turn.camp, minutes: turn.summit ? null : 60,
+    camp: turn.summit ? 0 : turn.camp, minutes: sim || turn.summit ? null : 60,
     flags: turn.flags, turns: turn.summit ? 0 : turn.turns, best: turn.best,
     flag_style: savedStyle(), quetzals: turn.quetzals,
   };
@@ -861,6 +906,26 @@ function runAction(makeAction: (player: string) => TxAction) {
   return busy(async () => {
     if (!player || !testnet) return;
     const action = makeAction(player);
+    if (sim) {
+      try {
+        if (action.method === 'play') {
+          sound.play('click');
+          const result = simPlay(sim, action.card, action.expected);
+          sim = result.state;
+          writesShown += 1;
+          showTurn(result.turn, action.expected);
+        } else if (action.method === 'abandon') {
+          sim = simAbandon(sim);
+          dealPending = true;
+          confirmAbandon();
+        } else return;
+      } catch (error) {
+        if (!(error instanceof SimRejected)) throw error;
+        setMessage(error.code === 'invalidTrail' ? 'cardNotInHand' : error.code);
+      }
+      await refreshPlayer(player);
+      return;
+    }
     if (action.method === 'play') {
       if (!lastStats || !isPlayable(currentHand(), action.card)) return;
       picked = action.card;
@@ -962,6 +1027,7 @@ el('next-climb').addEventListener('click', () => {
   handDock.focus();
 });
 el('summit-ranking').addEventListener('click', () => {
+  if (sim) return;
   summitAction = 'ranking';
   summitPanel.close();
   rankingOrigin = undefined;

@@ -304,6 +304,13 @@ body { min-height: 100vh; background: var(--shell-bg); }
   background: var(--paint-text-plate); color: var(--paint-text); font-size: 14px; }
 .game:has(#intro:not([hidden])) .wallet-install-notice[data-origin="intro"] { display: none; }
 .wallet-install-notice p { flex: 1 1 26em; margin: 0; }
+#trial-notice {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 12px;
+  padding: 8px 12px; background: var(--paint-text-plate); color: var(--paint-text);
+  border-bottom: 1px solid var(--frame-edge); font-size: 13px;
+}
+#trial-notice p { margin: 0; }
+#trial-connect { flex: none; min-height: 44px; padding: 8px 12px; }
 .wallet-install-notice a { display: inline-flex; align-items: center; min-height: 44px; color: var(--paint-aqua); font-weight: 700; }
 .wallet-install-notice button { min-width: 44px; min-height: 44px; padding-inline: 12px; font: 700 15px/1.2 var(--paint-display-font); }
 .show-intro > :is(.stats, .map-space, .dock, .trailfoot) { display: none; }
@@ -436,6 +443,21 @@ body { min-height: 100vh; background: var(--shell-bg); }
 .brand small { display: block; color: var(--paint-gold); font: 600 12px/1.3 var(--paint-display-font); letter-spacing: .02em; }
 .eyebrow { color: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
 .menu { display: grid; grid-template-columns: repeat(6, minmax(69px, 1fr)); gap: 4px; }
+[data-trial="true"] .top > .menu { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 1024px) {
+  [data-trial="true"] .top > .menu { width: 434px; }
+  [data-trial="true"] .session #abandon span { display: none; }
+  [data-trial="true"] .session #header-wallet { font-size: 12px; padding-inline: 4px; }
+}
+@media (max-width: 640px) {
+  [data-trial="true"] .session #header-wallet { width: 116px; white-space: normal; line-height: 1.15; padding-block: 6px; }
+}
+@media (max-width: 350px) {
+  [data-trial="true"] .session #header-wallet { width: 76px; min-width: 76px; }
+  [data-trial="true"] .session #header-wallet svg { display: none; }
+}
+[data-trial="true"] .intro-tiles { grid-template-columns: 1fr; }
+[data-trial="true"] .climb-hud { grid-template-columns: 1fr 1.3fr; }
 .menu button {
   --depth: 0px; flex-direction: column; gap: 2px; padding: 5px 6px; min-height: 44px;
   background: transparent; color: var(--paint-text-muted); border: 1px solid transparent;
